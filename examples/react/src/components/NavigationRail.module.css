@@ -1,0 +1,187 @@
+@import './motion.css';
+
+@property --rail-selection {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --rail-open {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  align-self: stretch;
+  width: calc(96px + 124px * var(--rail-open));
+  padding: 12px 0;
+  gap: 24px;
+  background: var(--color-surface);
+  transition: --rail-open var(--motion-spatial);
+}
+
+.rail[data-expanded="true"] { --rail-open: 1; }
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: max(0px, 4px - 4px * var(--rail-open));
+  overflow: auto;
+}
+
+.rail button {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  flex: none;
+  height: 56px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  --amount: clamp(0%, 100% * var(--rail-selection), 100%);
+  color: color-mix(in srgb, var(--color-on-secondary-container) var(--amount), var(--color-on-surface-variant));
+  cursor: pointer;
+  outline: none;
+  font: 500 12px/16px Inter, sans-serif;
+  transition: --rail-selection var(--motion-spatial);
+}
+
+.rail .menu {
+  width: 48px;
+  height: 48px;
+  margin-inline-start: 24px;
+}
+
+.icon {
+  width: 24px;
+  height: 24px;
+  background: currentColor;
+  mask: center / contain no-repeat;
+}
+
+.item {
+  /* Reserve the badge width before the inline caption, even during expansion. */
+  grid-template-columns: 48px minmax(16px, max-content) minmax(0, 1fr);
+  grid-template-rows: 100%;
+}
+
+.item [data-variant] {
+  grid-area: 1 / 2;
+  place-self: start;
+  position: relative;
+  top: calc(10px * var(--rail-open));
+}
+
+.item [data-variant="small"] {
+  margin-inline-start: 6px;
+  margin-top: 6px;
+}
+
+.item .icon {
+  position: absolute;
+  left: 36px;
+  top: calc(6px + 10px * var(--rail-open));
+}
+
+.label, .inlineLabel {
+  position: absolute;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: calc(var(--fade) * var(--fade));
+}
+
+.label {
+  color: color-mix(in srgb, var(--color-on-surface) var(--amount), var(--color-on-surface-variant));
+  --fade: max(0, 1 - 2 * var(--rail-open));
+  top: 38px;
+  left: 4px;
+  width: 88px;
+}
+
+.inlineLabel {
+  --fade: max(0, 2 * var(--rail-open) - 1);
+  grid-area: 1 / 3;
+  left: 8px;
+  right: 24px;
+  text-align: left;
+  font-size: 14px;
+}
+
+.item[aria-current] { --rail-selection: 1; font-weight: 600; }
+.item:disabled { color: var(--color-on-surface); opacity: .38; cursor: default; }
+.item:disabled .label { color: var(--color-on-surface); }
+
+.pill {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: 100px;
+}
+
+.item .pill {
+  top: calc(2px - 2px * var(--rail-open));
+  inset-inline: calc(20px - 8px * var(--rail-open));
+  height: calc(32px + 24px * var(--rail-open));
+}
+
+.item .pill::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  margin: auto;
+  width: var(--amount);
+  opacity: var(--rail-selection);
+  border-radius: inherit;
+  background: var(--color-secondary-container);
+}
+
+.rail button:focus-visible .pill { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.pill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 100ms ease-out;
+}
+.rail button:enabled:hover .pill::after { opacity: .08; }
+.rail button:enabled:active .pill::after { opacity: .12; }
+
+.pill i {
+  position: absolute;
+  width: 240%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+}
+
+/* The compact row stays centered regardless of the saved desktop expansion. */
+@container project (width < 740px) {
+  .rail[data-expanded] { width: 100%; --rail-open: 0; transition: none; }
+  .rail .menu { display: none; }
+  .items { flex-direction: row; }
+  .rail .item {
+    flex: 1 1 80px;
+    min-width: 0;
+    grid-template-columns: min(50%, max(0px, 100% - 40px)) 1fr;
+  }
+  .item .icon { left: calc(50% - 12px); }
+  .item .pill { inset-inline: calc(50% - 28px); }
+  .item .label { width: calc(100% - 8px); }
+  .inlineLabel { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rail, .rail button, .rail span, .rail .pill::before, .rail .pill::after { transition: none; }
+}

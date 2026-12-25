@@ -1,0 +1,81 @@
+.material-scroll-view {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: clip;
+}
+.material-scroll-viewport {
+  position: absolute;
+  inset: 0;
+  scrollbar-width: none;
+}
+.material-popup-viewport { scrollbar-width: none; overscroll-behavior: contain; scroll-padding-block: 8px; }
+.material-popup-viewport[role="listbox"]:has(> button) { scroll-padding-block: 4px; }
+.material-popup-viewport::-webkit-scrollbar, .material-scroll-viewport::-webkit-scrollbar { display: none; }
+.material-popup-scrollbar.material-scrollbar { position: absolute; z-index: 1; }
+.material-popup-scrollbar[hidden] { display: none; }
+.material-scroll-viewport:focus-visible { outline: 2px solid var(--scroll-focus, var(--color-primary)); outline-offset: -2px; }
+.material-scroll-view > .material-scrollbar { position: absolute; top: 4px; right: 0; }
+.material-scroll-view > .material-scrollbar[aria-orientation="horizontal"] { inset: auto auto 0 4px; }
+.material-scrollbar {
+  position: relative;
+  flex: none;
+  user-select: none;
+  --scroll-motion: var(--motion-fast-effects, 160ms cubic-bezier(.2,0,0,1));
+}
+.material-scrollbar[aria-disabled="false"] { cursor: pointer; touch-action: none; }
+.material-scrollbar[aria-disabled="true"] { pointer-events: none; }
+.material-scrollbar::before, .material-scroll-thumb {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  border-radius: 999px;
+  pointer-events: none;
+  transition: opacity var(--scroll-motion), background-color var(--scroll-motion);
+}
+.material-scrollbar[data-track="true"]::before {
+  content: "";
+  width: 4px;
+  height: 100%;
+  opacity: .08;
+  background-color: var(--rail-ink, var(--color-on-surface));
+}
+.material-scrollbar[data-track="true"][aria-orientation="horizontal"]::before {
+  width: 100%;
+  height: 4px;
+}
+.material-scroll-thumb {
+  background-color: var(--thumb-ink, var(--color-on-surface-variant));
+  opacity: .56;
+  --thickness: var(--thumb-rest, 6px);
+}
+.material-scrollbar[aria-orientation="vertical"] > .material-scroll-thumb {
+  top: var(--thumb-start);
+  translate: -50% 0;
+  height: var(--thumb-size);
+  width: var(--thickness);
+  transition: width var(--scroll-motion), opacity var(--scroll-motion), background-color var(--scroll-motion);
+}
+.material-scrollbar[aria-orientation="horizontal"] > .material-scroll-thumb {
+  left: var(--thumb-start);
+  translate: 0 -50%;
+  width: var(--thumb-size);
+  height: var(--thickness);
+  transition: height var(--scroll-motion), opacity var(--scroll-motion), background-color var(--scroll-motion);
+}
+.material-scrollbar[data-dim="true"] > .material-scroll-thumb {
+  opacity: .38;
+  background-color: var(--rail-ink, var(--color-on-surface));
+}
+.material-scrollbar[aria-disabled="false"]:is(:hover,:focus-visible,[data-dragging])::before { opacity: .16; }
+.material-scrollbar[aria-disabled="false"]:is(:hover,:focus-visible,[data-dragging]) > .material-scroll-thumb {
+  --thickness: var(--thumb-active, 10px);
+  background-color: var(--thumb-accent, var(--color-primary));
+  opacity: .84;
+}
+.material-scrollbar[aria-disabled="false"]:is(:focus-visible,[data-dragging]) > .material-scroll-thumb { opacity: 1; }
+.material-scrollbar:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; border-radius: 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .material-scrollbar { --scroll-motion: 0ms; }
+}

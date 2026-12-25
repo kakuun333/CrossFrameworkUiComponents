@@ -1,0 +1,13 @@
+version: "1.0"
+tokens: "@project/styles/tokens.yaml"
+styles:
+  app_panel:
+    extends: card
+    padding: $app_inset
+    corner_radius: 20
+  app_heading:
+    extends: body
+    text_color: $color_on_surface
+    font_size: 20
+    style:
+      typography: { line_height: 28, font_weight: 600 }

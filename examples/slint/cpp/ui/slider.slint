@@ -1,0 +1,215 @@
+import { Theme } from "theme.slint";
+
+export enum SliderVariant { standard, centered, range }
+
+// Each handle has its own Tab stop and exposes its actual reachable interval.
+component SliderHandle inherits FocusScope {
+    in property <float> current;
+    in property <float> lower;
+    in property <float> upper;
+    in property <float> increment;
+    in property <string> label;
+    callback adjust(float);
+
+    width: self.has-focus && self.enabled ? 2px : 4px;
+    height: 44px;
+    y: 2px;
+    focus-on-click: false;
+    accessible-role: slider;
+    accessible-label: self.label;
+    accessible-enabled: self.enabled;
+    accessible-value: self.current;
+    accessible-value-minimum: self.lower;
+    accessible-value-maximum: self.upper;
+    accessible-value-step: self.increment;
+    accessible-action-set-value(v) => { if v.is-float() { self.adjust(v.to-float()); } }
+    accessible-action-increment => { self.adjust(self.current + self.increment); }
+    accessible-action-decrement => { self.adjust(self.current - self.increment); }
+    key-pressed(event) => {
+        if event.text == Key.Home { self.adjust(self.lower); }
+        else if event.text == Key.End { self.adjust(self.upper); }
+        else if event.text == Key.RightArrow || event.text == Key.UpArrow { self.adjust(self.current + self.increment); }
+        else if event.text == Key.LeftArrow || event.text == Key.DownArrow { self.adjust(self.current - self.increment); }
+        else { return reject; }
+        return accept;
+    }
+    Rectangle {
+        border-radius: self.width / 2;
+        background: root.enabled ? Theme.primary : Theme.on-surface;
+        opacity: root.enabled ? 1 : 0.38;
+    }
+}
+
+export component Slider inherits Rectangle {
+    in property <SliderVariant> variant: SliderVariant.standard;
+    in property <float> minimum: 0;
+    in property <float> maximum: 100;
+    in property <float> value: 50;
+    in property <float> start-value: 25;
+    in property <float> end-value: 75;
+    // Number of interior stops. Zero means continuous pointer input.
+    in property <int> steps: 0;
+    in property <bool> disabled;
+    in property <string> accessible-name: "Slider";
+    callback value-changed(float);
+    callback range-changed(float, float);
+
+    min-width: 48px;
+    preferred-width: 240px;
+    height: 48px;
+    forward-focus: primary;
+    private property <bool> available: !root.disabled && root.maximum > root.minimum;
+    private property <bool> dual: root.variant == SliderVariant.range;
+    private property <bool> standard: root.variant == SliderVariant.standard;
+    private property <float> span: max(0, root.maximum - root.minimum);
+    private property <float> low: max(root.minimum, min(root.maximum, root.start-value));
+    private property <float> current: max(root.dual ? root.low : root.minimum, min(root.maximum, root.dual ? root.end-value : root.value));
+    private property <float> increment: root.span / (root.steps > 0 ? root.steps + 1 : 100);
+    private property <length> travel: root.width - 16px;
+    pure function position(v: float) -> length {
+        return 8px + (root.span > 0 ? (v - root.minimum) / root.span * root.travel : 0px);
+    }
+
+    // The fixed reference is the middle for centered sliders and the first handle for ranges.
+    private property <length> thumb: root.position(root.current);
+    private property <length> reference: root.standard ? 0px : root.dual ? root.position(root.low) : root.width / 2;
+    private property <length> left: min(root.reference, root.thumb);
+    private property <length> right: max(root.reference, root.thumb);
+    private property <length> left-gap: (root.dual ? start.width : primary.width) / 2 + 4px;
+    private property <length> right-gap: primary.width / 2 + 4px;
+    private property <length> active-start: root.left + (root.dual || root.thumb < root.reference ? root.left-gap : 0px);
+    private property <length> active-end: root.right - (root.dual || root.thumb > root.reference ? root.right-gap : 0px);
+
+    function request(proposal: float, first: bool) {
+        if root.available {
+            let bounded = clamp(proposal, root.minimum, root.maximum);
+            let next = root.steps > 0 ? root.minimum + round((bounded - root.minimum) / root.increment) * root.increment : bounded;
+            if first && root.dual {
+                let lower = clamp(next, root.minimum, root.current);
+                if lower != root.low { root.range-changed(lower, root.current); }
+            } else {
+                let upper = clamp(next, root.dual ? root.low : root.minimum, root.maximum);
+                if upper != root.current {
+                    if root.dual { root.range-changed(root.low, upper); }
+                    else { root.value-changed(upper); }
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        x: 0px;
+        y: 16px;
+        width: max(0px, root.left - root.left-gap);
+        visible: self.width > 8px;
+        height: 16px;
+        background: root.available ? Theme.secondary-container : Theme.on-surface;
+        opacity: root.available ? 1 : 0.12;
+        border-radius: 8px;
+        border-top-right-radius: 2px;
+        border-bottom-right-radius: 2px;
+    }
+    Rectangle {
+        x: root.active-start;
+        y: 16px;
+        width: max(0px, root.active-end - self.x);
+        visible: self.width > (root.standard ? 8px : 0px);
+        height: 16px;
+        background: root.available ? Theme.primary : Theme.on-surface;
+        opacity: root.available ? 1 : 0.38;
+        border-radius: root.standard ? 8px : 2px;
+        border-top-right-radius: 2px;
+        border-bottom-right-radius: 2px;
+    }
+    Rectangle {
+        x: root.right + root.right-gap;
+        y: 16px;
+        width: root.width - self.x;
+        visible: self.width > 8px;
+        height: 16px;
+        background: root.available ? Theme.secondary-container : Theme.on-surface;
+        opacity: root.available ? 1 : 0.12;
+        border-radius: 8px;
+        border-top-left-radius: 2px;
+        border-bottom-left-radius: 2px;
+    }
+    private property <int> count: root.steps > 0 && root.travel / (root.steps + 1) >= 8px ? root.steps + 2 : root.standard ? 1 : 2;
+    for index in root.count : Rectangle {
+        private property <length> at: 8px + (root.count == 1 ? root.travel : root.travel * index / (root.count - 1));
+        x: self.at - 2px;
+        y: 22px;
+        visible: abs(self.at - root.right) >= root.right-gap + 2px && (root.standard || abs(self.at - root.left) >= root.left-gap + 2px);
+        width: 4px;
+        height: 4px;
+        border-radius: 2px;
+        background: !root.available ? Theme.on-surface : self.at > root.left && self.at < root.right ? Theme.on-primary : Theme.on-secondary-container;
+        opacity: root.available ? 1 : 0.38;
+    }
+
+    start := SliderHandle {
+        x: root.reference - self.width / 2;
+        visible: root.dual;
+        enabled: root.available && root.dual;
+        label: root.accessible-name + " start";
+        current: root.low;
+        lower: root.minimum;
+        upper: root.current;
+        increment: root.increment;
+        adjust(v) => { root.request(v, true); }
+    }
+    primary := SliderHandle {
+        x: root.thumb - self.width / 2;
+        enabled: root.available;
+        label: root.accessible-name + (root.dual ? " end" : "");
+        current: root.current;
+        lower: root.dual ? root.low : root.minimum;
+        upper: max(root.minimum, root.maximum);
+        increment: root.increment;
+        adjust(v) => { root.request(v, false); }
+    }
+    // Keep the value above the captured handle without changing the row height.
+    indicator := Rectangle {
+        private property <bool> showing: root.available && pointer.pressed;
+        private property <float> progress: self.showing ? 1 : 0;
+        animate progress {
+            enabled: root.available;
+            duration: self.showing ? 150ms : 100ms;
+            easing: self.showing ? cubic-bezier(0.05, 0.7, 0.1, 1) : cubic-bezier(0.3, 0, 0.8, 0.15);
+        }
+        // Scale the geometry and text together, including on the software renderer.
+        opacity: self.progress;
+        x: (pointer.first ? root.reference : root.thumb) - self.width / 2;
+        y: -2px - self.height;
+        height: 44px * self.progress;
+        width: max(self.height, caption.preferred-width + 24px * self.progress);
+        border-radius: self.height / 2;
+        background: Theme.inverse-surface;
+        accessible-role: none;
+        caption := Text {
+            text: round((pointer.first ? root.low : root.current) * 100) / 100;
+            font-size: max(1px, 14px * indicator.progress);
+            font-weight: 500;
+            color: Theme.inverse-on-surface;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    pointer := TouchArea {
+        enabled: root.available;
+        mouse-cursor: MouseCursor.pointer;
+        private property <bool> first;
+        function adjust() {
+            root.request(root.minimum + (self.mouse-x - 8px) / root.travel * root.span, self.first);
+        }
+        pointer-event(event) => {
+            if event.kind == down && event.button == PointerEventButton.left {
+                // Retain the chosen handle for the entire drag, including beyond its sibling.
+                self.first = root.dual && self.mouse-x < (root.reference + root.thumb) / 2;
+                if self.first { start.focus(); } else { primary.focus(); }
+                self.adjust();
+            }
+        }
+        moved => { if self.pressed { self.adjust(); } }
+    }
+}

@@ -1,0 +1,218 @@
+import { Theme } from "theme.slint";
+import { StandardImage } from "image.slint";
+
+export enum CarouselLayout { multi-browse, uncontained, uncontained-multi-aspect-ratio, hero, center-aligned-hero, full-screen }
+export enum CarouselAlignment { start, center }
+export struct CarouselItem {
+    source: image,
+    alt-text: string,
+    label: string,
+    aspect-ratio: float,
+}
+
+export component Carousel inherits FocusScope {
+    in property <[CarouselItem]> items;
+    in property <CarouselLayout> layout: multi-browse;
+    in property <CarouselAlignment> alignment: start;
+    in property <int> current-index;
+    in property <string> accessible-name: "Gallery";
+    in property <bool> reduce-motion;
+    callback current-index-changed(int);
+
+    preferred-height: 200px;
+    enabled: items.length > 0;
+    focus-on-click: false;
+    accessible-role: groupbox;
+    accessible-label: accessible-name;
+    accessible-description: self.enabled ? (current + 1) + " of " + items.length + ", " + items[current].alt-text : "";
+    accessible-action-increment => { root.request(root.current + 1); }
+    accessible-action-decrement => { root.request(root.current - 1); }
+
+    private property <bool> multi: layout == CarouselLayout.multi-browse;
+    private property <bool> free: layout == CarouselLayout.uncontained || layout == CarouselLayout.uncontained-multi-aspect-ratio;
+    private property <bool> vertical: layout == CarouselLayout.full-screen;
+    private property <bool> centered: alignment == CarouselAlignment.center || layout == CarouselLayout.center-aligned-hero;
+    private property <int> last: max(0, items.length - 1);
+    private property <int> current: clamp(current-index, 0, last);
+    private property <bool> dragging;
+    private property <bool> pointer-focus;
+    changed has-focus => {
+        if !self.has-focus { self.pointer-focus = false; }
+    }
+    private property <float> drag-start;
+    private property <length> origin;
+    private property <float> pending;
+    private property <float> wheel;
+    private property <length> pitch: max(1px, vertical ? self.height : self.width * (multi ? 0.54 : free ? 0.42 : 0.76));
+    private property <float> progress: dragging ? pending : current;
+    animate progress { duration: 320ms; easing: ease-out; enabled: !dragging && !reduce-motion; }
+    private property <int> lower: clamp(floor(progress), 0, last);
+    private property <int> upper: min(last, lower + 1);
+    private property <float> fraction: clamp(progress - lower, 0, 1);
+    private property <length> inset: vertical && !reduce-motion ? min(24px, self.height * 0.05) * 4 * fraction * (1 - fraction) : 0px;
+
+    // Interpolate the width of every mask between the two nearest resting positions.
+    pure function middle(focus-index: int) -> bool {
+        return centered && focus-index > 0 && focus-index < last;
+    }
+    pure function slots(focus-index: int) -> int {
+        return min(items.length, multi || middle(focus-index) ? 3 : 2);
+    }
+    pure function first(focus-index: int) -> int {
+        return clamp(focus-index - (middle(focus-index) ? 1 : 0), 0, items.length - slots(focus-index));
+    }
+    pure function room(focus-index: int) -> length {
+        return max(slots(focus-index) * 1px, self.width - (slots(focus-index) - 1) * 8px);
+    }
+    pure function small(focus-index: int) -> length {
+        return min(64px, room(focus-index) * 0.15);
+    }
+    pure function natural(i: int) -> length {
+        let ratio = items[i].aspect-ratio;
+        return min(self.width, self.height * (layout == CarouselLayout.uncontained || ratio <= 0 ? 1.25 : clamp(ratio, 0.5625, 16 / 9)));
+    }
+    pure function extent(i: int, focal: int) -> length {
+        if vertical { return self.width; }
+        if free { return natural(i); }
+        let count = slots(focal);
+        let start = first(focal);
+        let space = room(focal);
+        if count == 1 { return space; }
+        if i < start || i >= start + count { return small(focal); }
+        let large = space * (multi ? (count == 2 ? 0.64 : 0.54) : middle(focal) ? 0.76 : 0.84);
+        if i == focal { return large; }
+        let rest = space - large;
+        if count == 2 { return rest; }
+        if focal == start + 1 { return rest / 2; }
+        return abs(i - focal) == 1 ? rest - small(focal) : small(focal);
+    }
+    // A zero-height row measures the leading run of mixed-ratio items.
+    prefix := HorizontalLayout {
+        height: 0px;
+        width: self.preferred-width;
+        for item[i] in root.items: Rectangle {
+            width: root.free && i < root.lower ? root.natural(i) + 8px : 0px;
+        }
+    }
+    pure function offset(focal: int) -> length {
+        if vertical || !self.enabled { return 0px; }
+        if !free { return first(focal) * (small(focal) + 8px); }
+        let end = row.preferred-width - self.width;
+        let start = prefix.preferred-width + (focal == lower ? 0px : natural(lower) + 8px);
+        return centered && end < 0px ? end / 2 :
+            clamp(start - (centered ? (self.width - natural(focal)) / 2 : 0px), 0px, max(0px, end));
+    }
+
+    function request(index: int) {
+        let next = clamp(index, 0, last);
+        if self.enabled && next != current { root.current-index-changed(next); }
+    }
+    key-pressed(event) => {
+        if event.text == Key.Home { root.request(0); }
+        else if event.text == Key.End { root.request(last); }
+        else if event.text == (vertical ? Key.UpArrow : Key.LeftArrow) { root.request(current - 1); }
+        else if event.text == (vertical ? Key.DownArrow : Key.RightArrow) { root.request(current + 1); }
+        else { return reject; }
+        root.pointer-focus = false;
+        return accept;
+    }
+    Rectangle {
+        clip: true;
+        border-radius: root.vertical ? 0px : 16px;
+        row := HorizontalLayout {
+            x: -root.offset(root.lower) * (1 - root.fraction) - root.offset(root.upper) * root.fraction;
+            width: self.preferred-width;
+            height: root.height;
+            spacing: root.vertical ? 0px : 8px;
+            for item[i] in root.items: slot := Rectangle {
+                width: root.extent(i, root.lower) * (1 - root.fraction) + root.extent(i, root.upper) * root.fraction;
+                mask := Rectangle {
+                    x: root.vertical ? -i * root.width + root.inset : 0px;
+                    y: root.vertical ? (i - root.progress) * root.height + root.inset : 0px;
+                    width: slot.width - 2 * root.inset;
+                    height: root.height - 2 * root.inset;
+                    clip: true;
+                    background: Theme.surface-container-high;
+                    border-radius: root.vertical ? 0px : 16px;
+                    private property <float> distance: clamp(root.vertical ? i - root.progress :
+                        (slot.x + row.x + self.width / 2) / max(1px, root.width) - 0.5, -0.5, 0.5);
+                    private property <float> crop: 0.5 + (root.reduce-motion ? 0 : self.distance * 0.8);
+                    StandardImage {
+                        source: item.source;
+                        alt-text: "";
+                        fit: cover;
+                        width: root.vertical ? root.width : (root.free ? mask.width :
+                            max(mask.width, root.width * (root.multi ? 0.54 : 0.84))) * (root.reduce-motion ? 1 : 1.16);
+                        height: root.height * (root.vertical && !root.reduce-motion ? 1.16 : 1);
+                        x: (mask.width - self.width) * mask.crop;
+                        y: (mask.height - self.height) * mask.crop;
+                    }
+                    if root.has-focus && !root.pointer-focus && i == root.current: Rectangle {
+                        background: Theme.primary.with-alpha(0.1);
+                    }
+                    if item.label != "" && mask.width > 88px: Rectangle {
+                        height: 76px;
+                        y: parent.height - self.height;
+                        background: @linear-gradient(180deg, transparent, #000000aa);
+                        opacity: clamp((mask.width - 88px) / 32px, 0, 1);
+                        Text {
+                            text: item.label;
+                            x: 16px;
+                            y: 38px;
+                            width: parent.width - 32px;
+                            height: 24px;
+                            font-size: 16px;
+                            font-weight: 500;
+                            color: white;
+                            overflow: elide;
+                            accessible-role: none;
+                        }
+                    }
+                    if root.free && i == root.current: Rectangle {
+                        x: 4px;
+                        y: 4px;
+                        width: parent.width - 8px;
+                        height: parent.height - 8px;
+                        border-width: 2px;
+                        border-color: white;
+                        border-radius: 12px;
+                    }
+                    TouchArea {
+                        private property <length> point: root.vertical ? self.absolute-position.y + self.mouse-y
+                            : self.absolute-position.x + self.mouse-x;
+                        pointer-event(event) => {
+                            if event.kind == down && event.button == PointerEventButton.left {
+                                root.pointer-focus = true;
+                                root.focus();
+                                root.origin = self.point;
+                                root.drag-start = root.progress;
+                                root.pending = root.progress;
+                                root.dragging = true;
+                            } else if event.kind == up && root.dragging {
+                                let delta = root.origin - self.point;
+                                let next = round(root.pending);
+                                root.request(abs(delta) < 5px ? i :
+                                    abs(delta) > root.pitch * 0.2 && next == root.current
+                                    ? root.current + (delta > 0px ? 1 : -1) : next);
+                                root.dragging = false;
+                            } else if event.kind == cancel { root.dragging = false; }
+                        }
+                        moved => {
+                            if root.dragging { root.pending = clamp(root.drag-start + (root.origin - self.point) / root.pitch, 0, root.last); }
+                        }
+                        scroll-event(event) => {
+                            let delta = root.vertical || event.delta-x == 0px ? event.delta-y : event.delta-x;
+                            if delta == 0px || (delta > 0px && root.current == 0) || (delta < 0px && root.current == root.last) { return reject; }
+                            root.wheel -= delta / 48px;
+                            if abs(root.wheel) >= 1 {
+                                root.request(root.current + (root.wheel > 0 ? 1 : -1));
+                                root.wheel = 0;
+                            }
+                            return accept;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

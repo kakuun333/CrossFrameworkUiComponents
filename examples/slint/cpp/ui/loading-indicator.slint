@@ -1,0 +1,45 @@
+import { Theme } from "theme.slint";
+
+export enum LoadingIndicatorVariant { default, contained }
+
+export global LoadingIndicatorMotion {
+    pure callback path(float, float) -> string;
+}
+
+component MorphingShape inherits Path {
+    // 28 steps bring both the seven shapes and the quarter turns back to
+    // their start. The second clock rotates independently. With reduced
+    // motion Slint jumps to the identical, stationary end frame.
+    private property <float> steps;
+    private property <float> turns;
+    init => { self.steps = 28; self.turns = 1; }
+    animate steps { duration: 18200ms; easing: linear; iteration-count: -1; }
+    animate turns { duration: 4666ms; easing: linear; iteration-count: -1; }
+    viewbox-width: 100;
+    viewbox-height: 100;
+    width: 38px;
+    height: 38px;
+    commands: LoadingIndicatorMotion.path(steps, turns);
+    accessible-role: none;
+}
+
+export component LoadingIndicator inherits Rectangle {
+    in property <bool> active: true;
+    in property <LoadingIndicatorVariant> variant: default;
+    in property <string> accessible-name: "Loading";
+    private property <bool> contained: variant == LoadingIndicatorVariant.contained;
+    width: 48px;
+    height: 48px;
+    border-radius: 24px;
+    visible: active;
+    background: contained ? Theme.primary-container : transparent;
+    accessible-role: progress-indicator;
+    accessible-label: accessible-name;
+    accessible-value: "";
+
+    if root.active: MorphingShape {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        fill: root.contained ? Theme.on-primary-container : Theme.primary;
+    }
+}

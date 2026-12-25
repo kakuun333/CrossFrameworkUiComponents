@@ -1,0 +1,89 @@
+schema_version: "1.3.0"  # Portable component DSL.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Follow the host palette.
+theme: "@/styles/themes/light.yaml"  # Default appearance.
+component:  # Library identity.
+  name: Scrollbar  # Public name.
+  version: "1.0.0"  # Initial contract.
+  category: layout  # Scrolling and containment.
+  description: Draggable range indicator for a viewport on either axis.  # Library search.
+  tags: [scroll, viewport, thumb, track, scrollbar]  # Discovery.
+tokens:  # Material roles.
+  ink: { type: color, value: $color_on_surface_variant, description: Resting thumb. }  # 56% opacity.
+  primary: { type: color, value: $color_primary, description: Active thumb. }  # Hover 84%, focus or drag 100%.
+  surface_ink: { type: color, value: $color_on_surface, description: Track and disabled thumb. }  # 8% track, 38% disabled.
+  minimum: { type: length, value: 32, description: Minimum thumb extent capped by available space. }  # Hit target.
+  thickness: { type: length, value: 6, description: Resting thickness. }  # Center in the hit area.
+  active_thickness: { type: length, value: 10, description: Hovered or grabbed thickness. }  # Grow about the center.
+properties:  # Fractions keep the scrollbar independent of content units.
+  orientation: { type: enum, enum_values: [vertical, horizontal], default: vertical, required: false, description: Scroll axis. }  # Physical axis.
+  length: { type: length, default: 240, required: false, description: Available track length. }  # Exclude the corner shared by two bars.
+  position: { type: number, default: 0, required: false, description: Fraction of available scroll travel from zero to one. }  # Controlled by the host.
+  viewport_fraction: { type: number, default: 0.25, required: false, description: Visible extent divided by total extent. }  # One when everything fits.
+  track_visibility: { type: boolean, required: false, default: true, description: Paint the track behind the thumb. }  # Independent of visibility.
+  interactive: { type: boolean, required: false, default: true, description: Allow thumb dragging and track paging. }  # Passive indicators still follow the viewport.
+  disabled: { type: boolean, default: false, required: false, description: Disable user requests and dim the thumb. }  # No interaction.
+  accessible_name: { type: string, default: Scroll, required: false, description: Name of the controlled range. }  # Accessible label.
+slots: {}  # No children.
+state: {}  # Native pointer capture stores the grab offset during drag.
+events:  # The owner decides whether to apply requests.
+  position_changed:  # Drag, track press or keyboard.
+    description: Request a normalized position.  # Only when enabled and scrollable.
+    payload: { position: { type: number, required: true, description: Clamped position. } }  # Zero through one.
+structure:  # Adapters compute thumb length and offset from the live track.
+  id: rail  # Stable interaction surface.
+  kind: container  # A 24px strip with centered, fully rounded marks.
+  layout: { mode: overlay, width: 24, height: { ref: properties.length } }  # Vertical by default.
+  enabled: &enabled { op: and, args: [{ ref: properties.interactive }, { op: not, args: [{ ref: properties.disabled }] }, { op: lt, args: [{ ref: properties.viewport_fraction }, 1] }, { op: gt, args: [{ ref: properties.length }, { ref: tokens.minimum }] }] }  # No travel when content fits.
+  children:  # Move the thumb without animating its position.
+    - id: track  # One page per track press.
+      kind: container  # Passive paint.
+      visible: { ref: properties.track_visibility }  # Hide only the background.
+      layout: { width: 4, height: fill }  # Center across the axis.
+      style: { corner_radius: 2, background_color: { ref: tokens.surface_ink }, opacity: 0.08 }  # 16% while active.
+    - id: thumb  # Drag without jumping to the pointer center.
+      kind: container  # Native range handle.
+      layout: { width: { ref: tokens.thickness }, height: &extent { op: min, args: [{ ref: properties.length }, { op: max, args: [{ ref: tokens.minimum }, { op: mul, args: [{ ref: properties.length }, { ref: properties.viewport_fraction }] }] }] } }  # Constrain to the rail.
+      style: { corner_radius: 5, background_color: { ref: tokens.ink }, opacity: 0.56 }  # Resting thumb.
+variants:  # Rotate measurements, not input coordinates.
+  - name: horizontal  # Place the thumb along x.
+    description: Run from left to right.  # Horizontal axis.
+    priority: 1  # Geometry.
+    when: { op: eq, args: [{ ref: properties.orientation }, horizontal] }  # Axis.
+    overrides:  # Swap both dimensions.
+      - { target: rail, layout: { width: { ref: properties.length }, height: 24 } }  # Hit strip.
+      - { target: track, layout: { width: fill, height: 4 } }  # Centered track.
+      - { target: thumb, layout: { width: *extent, height: { ref: tokens.thickness } } }  # Proportional thumb.
+  - name: disabled  # Inactive range.
+    description: Dim the thumb.  # Suppress hover and press.
+    priority: 2  # Paint.
+    when: { ref: properties.disabled }  # Explicitly disabled.
+    overrides: [{ target: thumb, style: { background_color: { ref: tokens.surface_ink }, opacity: 0.38 } }]  # Disabled ink.
+behavior:  # Normalize platform requests to value_changed.
+  state_management: controlled  # Do not mutate position.
+  interactions:  # The adapter maps arrows to 5%, Home/End to bounds and Page keys to one viewport.
+    - name: move  # Use the pointer grab offset and actual thumb travel.
+      description: Request a position within the scroll range.  # Clamp overshoot.
+      trigger: { type: value_changed, target: rail }  # All modalities.
+      when: *enabled  # Ignore passive or full ranges.
+      actions: [{ type: emit_event, event: position_changed, payload: { position: { op: min, args: [1, { op: max, args: [0, { ref: event.value }] }] } } }]  # One request.
+animations:  # Fast Effects for thickness and emphasis only.
+  - { target: thumb, properties: [style.opacity, style.background_color], duration_ms: 160, easing: expressive_fast_effects, respect_reduced_motion: true }  # Drag position stays immediate.
+  - { target: track, properties: [style.opacity], duration_ms: 160, easing: expressive_fast_effects, respect_reduced_motion: true }  # State feedback.
+responsive: []  # The owner supplies the length.
+accessibility: { role: scrollbar, name: { ref: properties.accessible_name }, focusable: *enabled, value: { ref: properties.position } }  # Bind to the viewport when embedded.
+acceptance:  # Normalized geometry.
+  behavior:  # A rejected change leaves the value intact.
+    - name: clamp  # Drag beyond the far edge.
+      description: Request the end without changing the input.  # Clamp.
+      given: { properties.position: 0.5 }  # Halfway.
+      when: [{ trigger: { type: value_changed, target: rail }, data: { value: 1.2 } }]  # Overshoot.
+      expect:  # Controlled.
+        - { type: event, event: position_changed, count: 1, payload: { position: 1 } }  # Clamped.
+        - { type: value, ref: properties.position, equals: 0.5 }  # Unchanged.
+  visual:  # Resting dimensions.
+    - name: proportional  # Quarter of the track.
+      description: Size the thumb from the visible fraction.  # Default.
+      viewport: { width: 320, height: 320 }  # Example.
+      given: {}  # Defaults.
+      expect: [{ target: thumb, path: layout.height, equals: 60 }]  # 240 / 4.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Rounding.

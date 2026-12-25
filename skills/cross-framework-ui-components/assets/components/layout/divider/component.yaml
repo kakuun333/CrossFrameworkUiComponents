@@ -1,0 +1,79 @@
+schema_version: "1.3.0"  # Portable component DSL.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Use the shared color roles.
+theme: "@/styles/themes/light.yaml"  # The host may select a different theme.
+component:  # Material 3 divider.
+  name: Divider  # Public component.
+  version: "1.0.0"  # Initial contract.
+  category: layout  # Group related content.
+  description: A thin horizontal or vertical line marking a boundary between content groups.  # Prefer open space when sufficient.
+  tags: [divider, separator, grouping, layout]  # Discovery.
+tokens:  # Subtle, visible line.
+  color: { type: color, value: $color_outline_variant, description: Material outline variant. }  # Follow light and dark themes.
+  thickness: { type: length, value: 1, description: Stroke in logical pixels. }  # Keep the line thin.
+properties:  # Fill the available main axis.
+  orientation: { type: enum, enum_values: [horizontal, vertical], default: horizontal, required: false, description: Direction of the line. }  # Horizontal by default.
+  inset_start: { type: length, default: 0, required: false, description: Space before the line at the leading edge or top. }  # Mirror for RTL.
+  inset_end: { type: length, default: 0, required: false, description: Space after the line at the trailing edge or bottom. }  # Zero gives a flush edge.
+slots: {}  # Group labels belong to the host.
+state: {}  # Static geometry.
+events: {}  # Never intercept input.
+structure:  # Keep the full extent even with insets.
+  id: divider  # Bounds supplied by the host.
+  kind: container  # Padding limits the stroke.
+  layout:  # Use logical start and end.
+    mode: column  # One line.
+    width: fill  # Span the host.
+    height: &thickness { ref: tokens.thickness }  # Reserve one pixel.
+    overflow: clip  # No visible stroke when insets consume the available length.
+    padding:  # Clamp negative lengths.
+      top: 0  # No cross-axis padding.
+      right: { op: if, args: [&rtl { op: eq, args: [{ ref: environment.direction }, rtl] }, &start { op: max, args: [0, { ref: properties.inset_start }] }, &end { op: max, args: [0, { ref: properties.inset_end }] }] }  # Right is leading in RTL.
+      bottom: 0  # Preserve thickness.
+      left: { op: if, args: [*rtl, *end, *start] }  # Left is leading in LTR.
+  children:  # Only the inner line is painted.
+    - id: line  # The visible stroke.
+      kind: separator  # No input or text.
+      layout: { width: fill, height: fill }  # Fill the padded content box.
+      style: { background_color: { ref: tokens.color } }  # No elevation.
+variants:  # Axis-specific layout.
+  - name: vertical  # Use between adjacent groups.
+    description: Fill the height of the host with a vertical line.  # The host supplies a bounded height.
+    priority: 10  # Override the horizontal dimensions.
+    when: { op: eq, args: [{ ref: properties.orientation }, vertical] }  # Select the vertical axis.
+    overrides:  # Top and bottom do not mirror in RTL.
+      - target: divider  # Change only the outer geometry.
+        layout: { width: *thickness, height: fill, padding: { top: *start, right: 0, bottom: *end, left: 0 } }  # Preserve thickness.
+behavior:  # Decorative only.
+  state_management: stateless  # No selection or focus.
+  interactions: []  # Leave input to surrounding controls.
+animations: []  # Move with the containing surface.
+responsive: []  # Fill the available space.
+accessibility: { role: none, hidden: true, focusable: false }  # The host names the groups.
+acceptance:  # Validate static geometry.
+  behavior:  # No events.
+    - name: full_width  # Default divider.
+      description: Fill the available width.  # No automatic insets.
+      given: { properties.orientation: horizontal }  # Default axis.
+      when: []  # Initial paint.
+      expect: [{ type: node, target: divider, path: layout.width, equals: fill }]  # Full width.
+  visual:  # Both axes.
+    - name: horizontal_insets  # Logical start and end.
+      description: Inset a horizontal line without changing thickness.  # Light theme.
+      viewport: { width: 320, height: 180 }  # Bounded surface.
+      given: { properties.inset_start: 16, properties.inset_end: 24 }  # Independent offsets.
+      expect:  # Measure the content box.
+        - { target: divider, path: layout.height, equals: 1 }  # One pixel.
+        - { target: divider, path: layout.padding.left, equals: 16 }  # LTR start.
+        - { target: divider, path: layout.padding.right, equals: 24 }  # LTR end.
+        - { target: line, path: style.background_color, equals: { ref: tokens.color } }  # Themed line.
+      tolerance: { geometry_px: 0, color_channel: 1 }  # Crisp stroke.
+    - name: vertical_insets  # Top and bottom.
+      description: Fill the available height between insets.  # Vertical line.
+      viewport: { width: 320, height: 180 }  # Bounded surface.
+      given: { properties.orientation: vertical, properties.inset_start: 8, properties.inset_end: 12 }  # Top and bottom.
+      expect:  # Measure the rotated layout.
+        - { target: divider, path: layout.width, equals: 1 }  # One pixel.
+        - { target: divider, path: layout.height, equals: fill }  # Use host height.
+        - { target: divider, path: layout.padding.top, equals: 8 }  # Start.
+        - { target: divider, path: layout.padding.bottom, equals: 12 }  # End.
+      tolerance: { geometry_px: 0, color_channel: 1 }  # Crisp stroke.

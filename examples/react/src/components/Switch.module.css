@@ -1,0 +1,88 @@
+.track {
+  position: relative;
+  box-sizing: border-box;
+  appearance: none;
+  flex: none;
+  width: 52px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  outline: none;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Paint both colors on one rounded box so the fill cannot fringe the stroke. */
+.track::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--color-outline);
+  border-radius: inherit;
+  background-color: var(--color-surface-container-highest);
+  transition: background-color 150ms ease-in-out;
+}
+
+.track[aria-checked="true"]::before {
+  border-width: 0;
+  background-color: var(--color-primary);
+}
+
+.thumb {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  top: 8px;
+  inset-inline-start: 8px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: var(--color-outline);
+  pointer-events: none;
+  transition-property: inset-inline-start, top, width, height, background-color;
+  transition-duration: 150ms;
+  transition-timing-function: ease-in-out;
+}
+
+.track[aria-checked="true"] .thumb {
+  inset-inline-start: 24px;
+  top: 4px;
+  width: 24px;
+  height: 24px;
+  background-color: var(--color-on-primary);
+}
+
+.track[aria-checked="true"] .thumb::after {
+  content: "";
+  width: 16px;
+  height: 16px;
+  background-color: var(--color-primary);
+  mask: url('../../../../skills/cross-framework-ui-components/assets/icons/check.svg') center / contain no-repeat;
+}
+
+.track:enabled:active .thumb {
+  inset-inline-start: 2px;
+  top: 2px;
+  width: 28px;
+  height: 28px;
+}
+
+.track:enabled:active[aria-checked="true"] .thumb {
+  inset-inline-start: 22px;
+}
+
+.track:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track::before,
+  .thumb {
+    transition: none;
+  }
+}

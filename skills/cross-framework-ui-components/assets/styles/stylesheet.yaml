@@ -1,0 +1,44 @@
+version: "1.0"
+tokens: tokens.yaml
+
+styles:
+  button_base:
+    height: 40
+    padding_horizontal: $spacing_medium
+    border_radius: $radius_medium
+    cursor: pointer
+    states:
+      disabled: { opacity: 0.5, cursor: not_allowed }
+
+  button_primary:
+    extends: button_base
+    background_color: $color_primary
+    states:
+      hovered: { background_color: $color_hover }
+      pressed: { background_color: $color_pressed }
+      disabled: { background_color: $color_primary }
+    transitions:
+      background_color: { duration: $duration_fast, easing: ease_out }
+
+  button_secondary:
+    extends: button_base
+    background_color: transparent
+    border_color: $color_primary
+    border_width: 1
+
+  body:
+    font_size: $font_size_body
+    style:
+      typography: { font_family: Inter, line_height: 20 }
+
+  primary_label:
+    text_color: $color_on_primary
+
+  secondary_label:
+    text_color: $color_primary
+
+  card:
+    background_color: $color_surface_container_low
+    foreground_color: $color_on_surface
+    padding: $spacing_medium
+    corner_radius: $radius_medium

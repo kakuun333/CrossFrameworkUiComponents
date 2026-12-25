@@ -1,0 +1,327 @@
+# Material 3 icon buttons. Use a localized action name and a recognizable system glyph.
+schema_version: "1.3.0"  # Portable DSL.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Shared palette.
+theme: "@/styles/themes/light.yaml"  # Use the host theme when supplied.
+component:  # Library metadata.
+  name: IconButton  # Public name.
+  description: A single-icon action or a controlled toggle with outlined and filled icons.  # Discovery summary.
+  version: "1.0.0"  # Initial contract.
+  category: actions  # Compact actions.
+  tags: [icon, button, toggle, toolbar]  # Search terms.
+tokens:  # Resolve once per theme.
+  primary: { type: color, value: $color_primary, description: Material primary. }  # Themed role.
+  on_primary: { type: color, value: $color_on_primary, description: Material on primary. }  # Themed role.
+  secondary: { type: color, value: $color_secondary, description: Material secondary. }  # Themed role.
+  on_secondary: { type: color, value: $color_on_secondary, description: Material on secondary. }  # Themed role.
+  secondary_container: { type: color, value: $color_secondary_container, description: Material secondary container. }  # Themed role.
+  on_secondary_container: { type: color, value: $color_on_secondary_container, description: Material on secondary container. }  # Themed role.
+  surface_container: { type: color, value: $color_surface_container, description: Material surface container. }  # Themed role.
+  on_surface: { type: color, value: $color_on_surface, description: Material on surface. }  # Themed role.
+  on_surface_variant: { type: color, value: $color_on_surface_variant, description: Material on surface variant. }  # Themed role.
+  outline_variant: { type: color, value: $color_outline_variant, description: Material outline variant. }  # Themed role.
+  inverse_surface: { type: color, value: $color_inverse_surface, description: Material inverse surface. }  # Themed role.
+  inverse_on_surface: { type: color, value: $color_inverse_on_surface, description: Material inverse on surface. }  # Themed role.
+properties:  # Default controls never retain selection.
+  variant: { type: enum, enum_values: [default, toggle], default: default, required: false, description: Perform a command or request selection. }  # Exclusive modes.
+  label: { type: string, default: Bookmark, required: false, description: Nonempty action name for accessibility and the web tooltip. }  # Keep stable across selection.
+  icon: { type: asset, default: "@/icons/bookmark-outline.svg", required: false, description: System icon for a command or an unselected toggle. }  # Outline for toggles.
+  selected_icon: { type: asset, default: "@/icons/bookmark-filled.svg", required: false, description: Matching filled icon for a selected toggle. }  # Same meaning.
+  selected: { type: boolean, default: false, required: false, description: Accepted toggle selection. }  # Consumer-owned.
+  disabled: { type: boolean, default: false, required: false, description: Block input and keyboard focus. }  # Preserve geometry.
+  color: { type: enum, enum_values: [filled, tonal, outlined, standard], default: filled, required: false, description: Material color treatment. }  # Independent of icon style.
+  size: { type: enum, enum_values: [extra_small, small, medium, large, extra_large], default: small, required: false, description: Container and icon size. }  # Five sizes.
+  width: { type: enum, enum_values: [narrow, default, wide], default: default, required: false, description: Horizontal space around the glyph. }  # Relative to size.
+  shape: { type: enum, enum_values: [round, square], default: round, required: false, description: Resting shape before selection. }  # Invert for selected toggles.
+slots: {}  # One decorative glyph.
+state:  # Only transient presentation is local.
+  hovered: { type: boolean, default: false, description: Pointer is inside the target. }  # Enables the web hint.
+  focused: { type: boolean, default: false, description: Keyboard focus. }  # Visible focus cue.
+  pressed: { type: boolean, default: false, description: Active press. }  # Tighten corners.
+events:  # One semantic activation per input.
+  activated:  # Command.
+    description: Invoke a default action.  # No selection change.
+    payload: {}  # No arguments.
+  selected_changed:  # Toggle.
+    description: Request a new selection.  # Wait for the host to commit.
+    payload:  # Proposed value.
+      selected: { type: boolean, required: true, description: Opposite of the accepted selection. }  # No internal mutation.
+structure:  # Extra space belongs to the hit target.
+  id: button  # Single interactive element.
+  kind: container  # Center the visible shape.
+  enabled: &enabled { op: not, args: [{ ref: properties.disabled }] }  # Block unavailable input.
+  layout: { mode: row, width: auto, height: auto, min_width: 48, min_height: 48, align: center, justify: center }  # Minimum touch area.
+  style: { cursor: pointer }  # Enabled cursor.
+  children:  # Intrinsic dimensions come from the surface.
+    - id: surface  # Clip the state layer and ripple to the animated corner radius through release.
+      kind: container  # Center the glyph over two paint layers.
+      layout: { mode: row, width: 40, height: 40, align: center, justify: center, overflow: clip }  # Small by default.
+      style: { corner_radius: 20 }  # Overridden by size.
+      children:  # Keep the enabled icon independent of the base opacity.
+        - id: base  # Container and outline.
+          kind: container  # Decorative paint.
+          layout: &cover { position: absolute, width: fill, height: fill, anchor_x: start, anchor_y: start }  # Behind the icon.
+          style: { corner_radius: 20, background_color: &primary { ref: tokens.primary }, border_color: { ref: tokens.outline_variant }, border_width: 0 }  # Filled.
+          accessibility: &decorative { role: none, hidden: true }  # The button supplies the name.
+        - id: feedback  # Keep native ripples inside the surface clip, including presses in the larger hit area.
+          kind: container  # Blend the current ink over the base.
+          layout: *cover  # Match the surface.
+          style: { background_color: &on_primary { ref: tokens.on_primary }, opacity: 0 }  # Hidden at rest.
+          accessibility: *decorative  # No separate action.
+        - id: glyph  # Monochrome icon.
+          kind: icon  # Apply a mask.
+          asset: { ref: properties.icon }  # Default or outline.
+          layout: { width: 24, height: 24 }  # Centered.
+          style: { foreground_color: *on_primary }  # Filled ink.
+          accessibility: *decorative  # Avoid duplicate announcements.
+variants:  # Resolve control semantics, geometry, paint and interaction separately.
+  - name: toggle  # Only toggle buttons expose a pressed value.
+    description: Announce the accepted selection.  # Keep the same name.
+    when: &toggle { op: eq, args: [{ ref: properties.variant }, toggle] }  # Toggle mode.
+    priority: 1  # Semantics.
+    overrides:  # Pressed state maps to the host value.
+      - { target: button, accessibility: { checked: { ref: properties.selected } } }  # Native toggle semantics.
+  - name: selected  # Switch to the matching filled asset.
+    description: Use the selected glyph only for a selected toggle.  # No color dependency.
+    when: &chosen { op: and, args: [*toggle, { ref: properties.selected }] }  # Accepted state.
+    priority: 2  # Independent of geometry.
+    overrides:  # Preserve glyph tint and size.
+      - { target: glyph, asset: { ref: properties.selected_icon } }  # Filled counterpart.
+  - name: extra_small  # 32px container.
+    description: Set the extra small dimensions and shape.  # Center the icon in all widths.
+    when: { op: eq, args: [{ ref: properties.size }, extra_small] }  # One size at a time.
+    priority: 5  # Before color.
+    overrides:  # Geometry in logical pixels.
+      - target: surface  # Clip the state layer and ripple to this shape.
+        layout:  # Width and height exclude any extra touch area.
+          width: { op: if, args: [&narrow { op: eq, args: [{ ref: properties.width }, narrow] }, 28, { op: if, args: [&wide { op: eq, args: [{ ref: properties.width }, wide] }, 40, 32] }] }  # Narrow, wide or default.
+          height: 32  # Fixed across widths.
+        style:  # Press takes precedence over selection.
+          corner_radius: &extra_small_radius { op: if, args: [&press { op: and, args: [*enabled, { ref: state.pressed }] }, 8, { op: if, args: [&round { op: ne, args: [{ op: eq, args: [{ ref: properties.shape }, round] }, *chosen] }, 16, 12] }] }  # Swap round and square on selection.
+      - { target: base, style: { corner_radius: *extra_small_radius, border_width: { op: if, args: [&stroke { op: and, args: [&outlined { op: eq, args: [{ ref: properties.color }, outlined] }, { op: or, args: [{ ref: properties.disabled }, { op: not, args: [*chosen] }] }] }, 1, 0] } } }  # Match the surface.
+      - { target: glyph, layout: { width: 20, height: 20 } }  # Square mask.
+  - name: small  # 40px container.
+    description: Set the small dimensions and shape.  # Center the icon in all widths.
+    when: { op: eq, args: [{ ref: properties.size }, small] }  # One size at a time.
+    priority: 5  # Before color.
+    overrides:  # Geometry in logical pixels.
+      - target: surface  # Clip the state layer and ripple to this shape.
+        layout:  # Width and height exclude any extra touch area.
+          width: { op: if, args: [*narrow, 32, { op: if, args: [*wide, 52, 40] }] }  # Narrow, wide or default.
+          height: 40  # Fixed across widths.
+        style:  # Press takes precedence over selection.
+          corner_radius: &small_radius { op: if, args: [*press, 8, { op: if, args: [*round, 20, 12] }] }  # Swap round and square on selection.
+      - { target: base, style: { corner_radius: *small_radius, border_width: { op: if, args: [*stroke, 1, 0] } } }  # Match the surface.
+      - { target: glyph, layout: { width: 24, height: 24 } }  # Square mask.
+  - name: medium  # 56px container.
+    description: Set the medium dimensions and shape.  # Center the icon in all widths.
+    when: { op: eq, args: [{ ref: properties.size }, medium] }  # One size at a time.
+    priority: 5  # Before color.
+    overrides:  # Geometry in logical pixels.
+      - target: surface  # Clip the state layer and ripple to this shape.
+        layout:  # Width and height exclude any extra touch area.
+          width: { op: if, args: [*narrow, 48, { op: if, args: [*wide, 72, 56] }] }  # Narrow, wide or default.
+          height: 56  # Fixed across widths.
+        style:  # Press takes precedence over selection.
+          corner_radius: &medium_radius { op: if, args: [*press, 12, { op: if, args: [*round, 28, 16] }] }  # Swap round and square on selection.
+      - { target: base, style: { corner_radius: *medium_radius, border_width: { op: if, args: [*stroke, 1, 0] } } }  # Match the surface.
+      - { target: glyph, layout: { width: 24, height: 24 } }  # Square mask.
+  - name: large  # 96px container.
+    description: Set the large dimensions and shape.  # Center the icon in all widths.
+    when: { op: eq, args: [{ ref: properties.size }, large] }  # One size at a time.
+    priority: 5  # Before color.
+    overrides:  # Geometry in logical pixels.
+      - target: surface  # Clip the state layer and ripple to this shape.
+        layout:  # Width and height exclude any extra touch area.
+          width: { op: if, args: [*narrow, 64, { op: if, args: [*wide, 128, 96] }] }  # Narrow, wide or default.
+          height: 96  # Fixed across widths.
+        style:  # Press takes precedence over selection.
+          corner_radius: &large_radius { op: if, args: [*press, 16, { op: if, args: [*round, 48, 28] }] }  # Swap round and square on selection.
+      - { target: base, style: { corner_radius: *large_radius, border_width: { op: if, args: [*stroke, 2, 0] } } }  # Match the surface.
+      - { target: glyph, layout: { width: 32, height: 32 } }  # Square mask.
+  - name: extra_large  # 136px container.
+    description: Set the extra large dimensions and shape.  # Center the icon in all widths.
+    when: { op: eq, args: [{ ref: properties.size }, extra_large] }  # One size at a time.
+    priority: 5  # Before color.
+    overrides:  # Geometry in logical pixels.
+      - target: surface  # Clip the state layer and ripple to this shape.
+        layout:  # Width and height exclude any extra touch area.
+          width: { op: if, args: [*narrow, 104, { op: if, args: [*wide, 184, 136] }] }  # Narrow, wide or default.
+          height: 136  # Fixed across widths.
+        style:  # Press takes precedence over selection.
+          corner_radius: &extra_large_radius { op: if, args: [*press, 16, { op: if, args: [*round, 68, 28] }] }  # Swap round and square on selection.
+      - { target: base, style: { corner_radius: *extra_large_radius, border_width: { op: if, args: [*stroke, 3, 0] } } }  # Match the surface.
+      - { target: glyph, layout: { width: 40, height: 40 } }  # Square mask.
+  - name: neutral  # Unselected filled toggle.
+    description: Use neutral colors until selected.  # Commands retain primary.
+    when: { op: and, args: [*toggle, { op: not, args: [*chosen] }, { op: eq, args: [{ ref: properties.color }, filled] }] }  # Off.
+    priority: 10  # Color.
+    overrides:  # Neutral pair.
+      - { target: base, style: { background_color: { ref: tokens.surface_container } } }  # Container.
+      - { target: glyph, style: { foreground_color: &neutral { ref: tokens.on_surface_variant } } }  # Icon.
+      - { target: feedback, style: { background_color: *neutral } }  # State layer.
+  - name: tonal  # Secondary palette.
+    description: Strengthen tonal selection.  # Paired contrast.
+    when: { op: eq, args: [{ ref: properties.color }, tonal] }  # Any variant.
+    priority: 10  # Color.
+    overrides:  # Filled secondary selection.
+      - { target: base, style: { background_color: { op: if, args: [*chosen, { ref: tokens.secondary }, { ref: tokens.secondary_container }] } } }  # Container.
+      - { target: glyph, style: { foreground_color: &tonal { op: if, args: [*chosen, { ref: tokens.on_secondary }, { ref: tokens.on_secondary_container }] } } }  # Icon.
+      - { target: feedback, style: { background_color: *tonal } }  # State layer.
+  - name: outlined  # Stroke until selected.
+    description: Fill selected outlined toggles with the inverse surface.  # Size determines stroke.
+    when: *outlined  # Any variant.
+    priority: 10  # Color.
+    overrides:  # Inverse pair.
+      - { target: base, style: { background_color: { op: if, args: [*chosen, { ref: tokens.inverse_surface }, "#00000000"] } } }  # Container.
+      - { target: glyph, style: { foreground_color: &inverse { op: if, args: [*chosen, { ref: tokens.inverse_on_surface }, *neutral] } } }  # Icon.
+      - { target: feedback, style: { background_color: *inverse } }  # State layer.
+  - name: standard  # Transparent at rest.
+    description: Highlight selected icons with primary.  # No stroke.
+    when: &standard { op: eq, args: [{ ref: properties.color }, standard] }  # Any variant.
+    priority: 10  # Color.
+    overrides:  # Icon only.
+      - { target: base, style: { background_color: "#00000000" } }  # Transparent.
+      - { target: glyph, style: { foreground_color: &plain { op: if, args: [*chosen, *primary, *neutral] } } }  # Icon.
+      - { target: feedback, style: { background_color: *plain } }  # State layer.
+  - name: hovered  # Pointer cue.
+    description: Show the state layer and a plain web tooltip with the label.  # Anchor outside layout.
+    when: { ref: state.hovered }  # Pointer inside.
+    priority: 20  # Below press.
+    overrides:  # Light tint.
+      - { target: feedback, style: { opacity: 0.08 } }  # Eight percent.
+  - name: active  # Stronger feedback.
+    description: Highlight keyboard focus and press.  # Do not stack layers.
+    when: { op: or, args: [{ ref: state.focused }, { ref: state.pressed }] }  # Either state.
+    priority: 30  # Above hover.
+    overrides:  # Single layer.
+      - { target: feedback, style: { opacity: 0.1 } }  # Ten percent.
+  - name: disabled  # Suppress interaction.
+    description: Preserve the accepted icon at reduced contrast.  # No focus or ripple.
+    when: { ref: properties.disabled }  # Availability.
+    priority: 40  # Highest priority.
+    overrides:  # Muted paint.
+      - { target: button, style: { cursor: not_allowed } }  # No activation.
+      - { target: base, style: { background_color: { op: if, args: [{ op: or, args: [*outlined, *standard] }, "#00000000", &muted { ref: tokens.on_surface }] }, border_color: *muted, opacity: 0.1 } }  # Dim base.
+      - { target: feedback, style: { opacity: 0 } }  # No state layer.
+      - { target: glyph, style: { foreground_color: *muted, opacity: 0.38 } }  # Muted glyph.
+behavior:  # Normalized input.
+  state_management: controlled  # Only the caller accepts selection.
+  interactions:  # Exclusive action paths.
+    - name: invoke  # One command.
+      description: Invoke a default action once.  # Never a toggle request.
+      trigger: &activate { type: activate, target: button }  # Native activation.
+      when: { op: and, args: [*enabled, { op: not, args: [*toggle] }] }  # Enabled default.
+      actions: [{ type: emit_event, event: activated, payload: {} }]  # No payload.
+    - name: toggle  # One proposal.
+      description: Request the opposite selection.  # No local commit.
+      trigger: *activate  # Same input paths.
+      when: { op: and, args: [*enabled, *toggle] }  # Enabled toggle.
+      actions: [{ type: emit_event, event: selected_changed, payload: { selected: { op: not, args: [{ ref: properties.selected }] } } }]  # Proposed state.
+    - name: pointer_enter  # Presentation only.
+      description: Set hovered feedback.  # No public event.
+      trigger: { type: pointer_enter, target: button }  # Root input.
+      actions:  # Update transient state.
+        - { type: set_state, state: hovered, value: true }  # hovered layer.
+    - name: pointer_leave  # Presentation only.
+      description: Clear hovered feedback.  # No public event.
+      trigger: { type: pointer_leave, target: button }  # Root input.
+      actions:  # Update transient state.
+        - { type: set_state, state: hovered, value: false }  # hovered layer.
+        - { type: set_state, state: pressed, value: false }  # Cancel a pending press.
+    - name: space_down  # Space starts a press.
+      description: Morph the surface while Space is held.  # Activation is separate.
+      trigger: { type: key_down, target: button, key: space }  # Space.
+      actions: &press_actions [{ type: set_state, state: pressed, value: true }]  # Pressed shape.
+    - name: enter_down  # Enter starts a press.
+      description: Morph the surface while Enter is held.  # Activation is separate.
+      trigger: { type: key_down, target: button, key: enter }  # Enter.
+      actions: *press_actions  # Same feedback.
+    - name: space_up  # End the press.
+      description: Restore the resting shape.  # No second activation.
+      trigger: { type: key_up, target: button, key: space }  # Space.
+      actions: &release_actions [{ type: set_state, state: pressed, value: false }]  # Release.
+    - name: enter_up  # End the press.
+      description: Restore the resting shape.  # No second activation.
+      trigger: { type: key_up, target: button, key: enter }  # Enter.
+      actions: *release_actions  # Release.
+    - name: pointer_down  # Presentation only.
+      description: Set pressed feedback.  # No public event.
+      trigger: { type: pointer_down, target: button }  # Root input.
+      actions:  # Update transient state.
+        - { type: set_state, state: pressed, value: true }  # pressed layer.
+    - name: pointer_up  # Presentation only.
+      description: Clear pressed feedback.  # No public event.
+      trigger: { type: pointer_up, target: button }  # Root input.
+      actions:  # Update transient state.
+        - { type: set_state, state: pressed, value: false }  # pressed layer.
+    - name: cancel  # Presentation only.
+      description: Clear pressed feedback.  # No public event.
+      trigger: { type: cancel, target: button }  # Root input.
+      actions:  # Update transient state.
+        - { type: set_state, state: pressed, value: false }  # pressed layer.
+    - name: focus_in  # Presentation only.
+      description: Set focused feedback.  # No public event.
+      trigger: { type: focus_in, target: button }  # Root input.
+      actions:  # Update transient state.
+        - { type: set_state, state: focused, value: true }  # focused layer.
+    - name: focus_out  # Presentation only.
+      description: Clear focused feedback.  # No public event.
+      trigger: { type: focus_out, target: button }  # Root input.
+      actions:  # Update transient state.
+        - { type: set_state, state: focused, value: false }  # focused layer.
+        - { type: set_state, state: pressed, value: false }  # Cancel a pending press.
+animations:  # Preserve layout and semantic timing.
+  - { target: surface, properties: [style.corner_radius], duration_ms: 320, easing: expressive_fast_spatial, respect_reduced_motion: true }  # Shape.
+  - { target: base, properties: [style.corner_radius], duration_ms: 320, easing: expressive_fast_spatial, respect_reduced_motion: true }  # Outline.
+  - { target: base, properties: [style.background_color], duration_ms: 160, easing: expressive_fast_effects, respect_reduced_motion: true }  # Fill.
+  - { target: feedback, properties: [style.opacity], duration_ms: 160, easing: expressive_fast_effects, respect_reduced_motion: true }  # Feedback.
+responsive: []  # The host chooses a size and width.
+accessibility:  # One named control.
+  role: button  # Toggle semantics are conditional.
+  name: { ref: properties.label }  # Same action as the web hint.
+  disabled: { ref: properties.disabled }  # Inform assistive technology.
+  focusable: *enabled  # Skip unavailable actions.
+acceptance:  # Independent scenarios.
+  behavior:  # One event per action.
+    - name: command  # Default variant.
+      description: Send a single activation.  # No selection request.
+      given: {}  # Defaults.
+      when: [{ trigger: *activate }]  # Click or keyboard.
+      expect:  # Exclusive.
+        - { type: event, event: activated, count: 1 }  # Command.
+        - { type: event, event: selected_changed, count: 0 }  # No toggle.
+    - name: request  # Toggle.
+      description: Keep the outline if the host ignores the request.  # Controlled.
+      given: { properties.variant: toggle }  # Initially off.
+      when: [{ trigger: *activate }]  # Activate.
+      expect:  # No internal mutation.
+        - { type: event, event: selected_changed, count: 1, payload: { selected: true } }  # Proposal.
+        - { type: value, ref: properties.selected, equals: false }  # Still off.
+        - { type: event, event: activated, count: 0 }  # No command.
+    - name: disabled  # Unavailable.
+      description: Suppress toggle requests.  # No activation.
+      given: { properties.disabled: true, properties.variant: toggle }  # Disabled toggle.
+      when: [{ trigger: *activate }]  # Blocked.
+      expect: [{ type: event, event: selected_changed, count: 0 }]  # No request.
+  visual:  # Check the visible surface separately from the outer touch target.
+    - name: pressed_clip  # Rounded ripple mask.
+      description: Clip the ripple to the pressed surface and follow its radius during release.  # Small toggle.
+      viewport: { width: 320, height: 180 }  # Fixture.
+      given: { properties.variant: toggle, state.pressed: true }  # Hold the unselected button.
+      expect:  # The target extends past the visible shape.
+        - { target: button, path: layout.min_width, equals: 48 }  # Preserve the hit area.
+        - { target: surface, path: layout.overflow, equals: clip }  # Clip all feedback.
+        - { target: surface, path: style.corner_radius, equals: 8 }  # Pressed radius.
+        - { target: base, path: style.corner_radius, equals: 8 }  # Match the fill.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rounding.
+    - name: selected  # Filled glyph on a rounded square.
+      description: Show a small selected bookmark.  # Default size and color.
+      viewport: { width: 320, height: 180 }  # Fixture.
+      given: { properties.variant: toggle, properties.selected: true }  # Host accepted.
+      expect:  # Small geometry.
+        - { target: surface, path: layout.width, equals: 40 }  # Container.
+        - { target: surface, path: layout.overflow, equals: clip }  # Keep clipping after selection.
+        - { target: surface, path: style.corner_radius, equals: 12 }  # Selected square.
+        - { target: glyph, path: asset, equals: "@/icons/bookmark-filled.svg" }  # Filled.
+        - { target: glyph, path: layout.width, equals: 24 }  # Icon size.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rounding.

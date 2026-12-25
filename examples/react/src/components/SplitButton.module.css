@@ -1,0 +1,99 @@
+@import './motion.css';
+
+.split {
+  --fill: var(--color-primary);
+  --ink: var(--color-on-primary);
+  /* Default Effects, unit mass, stiffness 1600 and critical damping. */
+  --shape: 200ms linear(0, 0.04148, 0.13524, 0.24953, 0.36607, 0.47507, 0.57191, 0.65507, 0.7248, 0.7822, 0.8288, 0.86621, 0.89597, 0.91947, 0.93789, 0.95227, 0.96343, 0.97205, 0.9787, 0.9838, 0.9877, 0.99069, 0.99296, 0.99468, 0.99599, 1);
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  gap: 2px;
+  font-family: Inter, sans-serif;
+  font-weight: 500;
+}
+.split[data-color="tonal"] {
+  --fill: var(--color-secondary-container);
+  --ink: var(--color-on-secondary-container);
+}
+.split[data-color="elevated"] {
+  --fill: var(--color-surface-container-low);
+  --ink: var(--color-primary);
+}
+.split[data-color="outlined"] {
+  --fill: transparent;
+  --ink: var(--color-on-surface-variant);
+}
+.split[data-color="outlined"] > button { box-shadow: inset 0 0 0 1px var(--color-outline-variant); }
+.split[data-color="outlined"] > button:disabled {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-on-surface) 10%, transparent);
+}
+.split[data-color="elevated"] > button:enabled { box-shadow: 0 1px 3px #0003; }
+.split > button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  height: var(--height);
+  border: none;
+  font: inherit;
+  cursor: pointer;
+  background: var(--fill);
+  color: var(--ink);
+  transition: border-radius var(--shape);
+}
+.primary {
+  min-width: var(--height);
+  padding: 0 var(--end) 0 var(--start);
+  border-radius: calc(var(--height) / 2) var(--inside) var(--inside) calc(var(--height) / 2);
+}
+.primary span { min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.more {
+  flex: none;
+  width: var(--width);
+  padding: 0;
+  border-radius: var(--inside) calc(var(--height) / 2) calc(var(--height) / 2) var(--inside);
+}
+.split > button { --inside: var(--inner); }
+.split > button:enabled:is(:hover, :active) { --inside: var(--pressed); }
+.split > button.more[aria-expanded="true"] { --inside: calc(var(--height) / 2); }
+.more span {
+  rotate: 0deg;
+  width: var(--icon);
+  height: var(--icon);
+  background: currentColor;
+  mask: url('../../../../skills/cross-framework-ui-components/assets/icons/arrow-drop-down.svg') center / contain no-repeat;
+  transition: rotate var(--motion-spatial);
+}
+.more[aria-expanded="true"] span { rotate: 180deg; }
+.split > button:disabled {
+  background: color-mix(in srgb, var(--color-on-surface) 10%, transparent);
+  color: color-mix(in srgb, var(--color-on-surface) 38%, transparent);
+  cursor: default;
+}
+.split > button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity var(--motion-fast-effects);
+}
+.split > button:enabled:hover::before { opacity: .08; }
+.split > button:enabled:active::before { opacity: .12; }
+.split > button:focus-visible:not([data-pointer-focus]) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.split > button i {
+  position: absolute;
+  width: 284%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  pointer-events: none;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .split > button, .split > button::before, .more span { transition: none; }
+  .split > button i { display: none; }
+}

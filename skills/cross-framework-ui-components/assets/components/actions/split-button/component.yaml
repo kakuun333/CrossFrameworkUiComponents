@@ -1,0 +1,282 @@
+# Material 3 SplitButton. Measure the leading label before placing the menu button.
+schema_version: "1.3.0"  # Portable component contract.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Shared design tokens.
+theme: "@/styles/themes/light.yaml"  # Default theme.
+component:  # Library entry.
+  name: SplitButton  # Public name.
+  description: A primary action paired with a menu of related commands.  # Discovery.
+  version: "1.0.0"  # Initial contract.
+  category: actions  # Action group.
+  tags: [button, split, menu, dropdown, actions]  # Registry search terms.
+tokens:  # Resolve against the host theme.
+  primary: { type: color, value: $color_primary, description: Material primary role. }  # Theme color.
+  on_primary: { type: color, value: $color_on_primary, description: Material on primary role. }  # Theme color.
+  secondary_container: { type: color, value: $color_secondary_container, description: Material secondary container role. }  # Theme color.
+  on_secondary_container: { type: color, value: $color_on_secondary_container, description: Material on secondary container role. }  # Theme color.
+  surface_container_low: { type: color, value: $color_surface_container_low, description: Material surface container low role. }  # Theme color.
+  outline_variant: { type: color, value: $color_outline_variant, description: Material outline variant role. }  # Theme color.
+  on_surface: { type: color, value: $color_on_surface, description: Material on surface role. }  # Theme color.
+  on_surface_variant: { type: color, value: $color_on_surface_variant, description: Material on surface variant role. }  # Theme color.
+properties:  # The two actions have separate names and effects.
+  label: { type: string, default: Save, required: false, description: Primary action label. }  # Keep the verb short.
+  menu_label: { type: string, default: More save options, required: false, description: Accessible name of the menu button. }  # Localize together with label.
+  size: { type: enum, enum_values: [extra_small, small, medium, large, extra_large], default: small, required: false, description: Shared height for both buttons. }  # XS through XL.
+  color: { type: enum, enum_values: [filled, tonal, elevated, outlined], default: filled, required: false, description: Emphasis for both segments. }  # Material color styles.
+  disabled: { type: boolean, default: false, required: false, description: Disable both buttons and dismiss any open menu. }  # No input.
+  items:  # Reuse the VerticalMenu item model.
+    type: array  # Preserve order.
+    required: false  # An empty list disables only the trailing button.
+    description: Related actions with unique id and label, optional icon, disabled and divider_before.  # Forward the selected ID.
+    default:  # Save before navigating.
+      - { id: home, label: Save and go home }  # First destination.
+      - { id: profile, label: Save and open profile }  # Second destination.
+slots: {}  # Two fixed segments.
+state:  # Do not store the selected action.
+  open: { type: boolean, default: false, description: The related menu is open. }  # Dismiss on selection or cancellation.
+  primary_active: { type: boolean, default: false, description: Primary segment hovered or pressed. }  # Morph only this half.
+  menu_active: { type: boolean, default: false, description: Menu segment hovered or pressed. }  # Independent feedback.
+events:  # Mutually exclusive activations.
+  activated: { description: Invoke the primary command., payload: {} }  # No selection.
+  item_activated:  # Forward the nested menu event.
+    description: Invoke one enabled menu command.  # The host handles routing.
+    payload:  # Stable identifier.
+      item_id: { type: string, required: true, description: Chosen item ID. }  # Never use the display label.
+structure:  # One logical group with two keyboard stops.
+  id: split_button  # Size to content.
+  kind: container  # Horizontal pair.
+  layout: { mode: row, align: center, gap: 2 }  # Fixed gap across sizes.
+  children:  # Only the leading action emits activated.
+    - id: primary_action  # Leading segment.
+      kind: container  # Clip feedback to the shape.
+      enabled: &enabled { op: not, args: [{ ref: properties.disabled }] }  # Disable input.
+      layout: { mode: row, align: center, justify: center, overflow: clip }  # Sized below.
+      style: &segment  # Match both halves.
+        corner_radius: 4  # Size variants set individual corners.
+        cursor: pointer  # Enabled affordance.
+        background_color: { ref: tokens.primary }  # Filled.
+      accessibility: { role: button, name: { ref: properties.label }, focusable: *enabled }  # Do not merge the controls.
+      children:  # Visible label.
+        - id: caption  # Measure the actual font.
+          kind: text  # Short verb.
+          text: { ref: properties.label }  # Localized label.
+          style: { typography: { font_family: Inter, font_size: 14, font_weight: 500, line_height: 20, wrap: false, color: { ref: tokens.on_primary } } }  # Label large.
+          accessibility: &decorative { role: none, hidden: true }  # Parent supplies the name.
+    - id: menu_button  # Trailing segment.
+      kind: container  # Own press target.
+      enabled: *enabled  # Also disable if there are no items.
+      layout: { mode: row, align: center, justify: center, overflow: clip }  # Center the arrow.
+      style: *segment  # Shared emphasis.
+      accessibility: { role: button, name: { ref: properties.menu_label }, focusable: *enabled }  # Expose expanded and popup semantics.
+      children:  # Rotate without affecting measurement.
+        - id: arrow  # Disclosure icon.
+          kind: icon  # Down when collapsed.
+          asset: "@/icons/arrow-drop-down.svg"  # Bundled icon.
+          layout: { width: 22, height: 22 }  # Small default.
+          style:  # Use the current foreground.
+            foreground_color: { ref: tokens.on_primary }  # Filled.
+            rotation_degrees: { op: if, args: [&open { op: and, args: [*enabled, { ref: state.open }] }, 180, 0] }  # Reverse on dismissal.
+          accessibility: *decorative  # The menu button is named.
+    - id: options  # Place outside clipped ancestors and flip above if necessary.
+      kind: component  # Reuse menu motion, selection and disabled handling.
+      component: VerticalMenu  # Menu owns roving focus.
+      layout: { position: absolute, anchor_x: end, offset_y: 44, z_index: 2 }  # Four pixels below the pair.
+      component_properties: { items: { ref: properties.items }, accessible_name: { ref: properties.menu_label }, open: *open }  # Stay mounted for exit.
+      component_events:  # Both outcomes close the popup before returning focus.
+        item_activated: { event: item_activated, payload: { item_id: item_id } }  # Forward only a selection.
+variants:  # Resolve dimensions independently of colors.
+  - name: extra_small  # 32px container.
+    description: extra small split button.  # Material size.
+    priority: 1  # Mutually exclusive.
+    when: { op: eq, args: [{ ref: properties.size }, extra_small] }  # Match requested size.
+    overrides:  # Outer corners stay fully rounded.
+      - target: primary_action  # Measure text with asymmetric padding.
+        layout: { height: 32, min_width: 32, padding: { top: 0, right: 10, bottom: 0, left: 12 } }  # Leading insets.
+        style: { corner_radius: { top_left: 16, bottom_left: 16, top_right: &lead0 { op: if, args: [{ ref: state.primary_active }, 8, 4] }, bottom_right: *lead0 } }  # Active inner corners.
+      - target: menu_button  # Reserve the disclosure target.
+        layout: { height: 32, width: 48 }  # Independent of label.
+        style: { corner_radius: { top_right: 16, bottom_right: 16, top_left: &end0 { op: if, args: [*open, 16, { op: if, args: [{ ref: state.menu_active }, 8, 4] }] }, bottom_left: *end0 } }  # Rounded while expanded.
+      - { target: caption, style: { typography: { font_size: 14, line_height: 20 } } }  # Scale label.
+      - { target: arrow, layout: { width: 22, height: 22 } }  # Scale arrow.
+      - { target: options, layout: { offset_y: 36 } }  # Maintain the gap.
+  - name: small  # 40px container.
+    description: small split button.  # Material size.
+    priority: 2  # Mutually exclusive.
+    when: { op: eq, args: [{ ref: properties.size }, small] }  # Match requested size.
+    overrides:  # Outer corners stay fully rounded.
+      - target: primary_action  # Measure text with asymmetric padding.
+        layout: { height: 40, min_width: 40, padding: { top: 0, right: 12, bottom: 0, left: 16 } }  # Leading insets.
+        style: { corner_radius: { top_left: 20, bottom_left: 20, top_right: &lead1 { op: if, args: [{ ref: state.primary_active }, 12, 4] }, bottom_right: *lead1 } }  # Active inner corners.
+      - target: menu_button  # Reserve the disclosure target.
+        layout: { height: 40, width: 48 }  # Independent of label.
+        style: { corner_radius: { top_right: 20, bottom_right: 20, top_left: &end1 { op: if, args: [*open, 20, { op: if, args: [{ ref: state.menu_active }, 12, 4] }] }, bottom_left: *end1 } }  # Rounded while expanded.
+      - { target: caption, style: { typography: { font_size: 14, line_height: 20 } } }  # Scale label.
+      - { target: arrow, layout: { width: 22, height: 22 } }  # Scale arrow.
+      - { target: options, layout: { offset_y: 44 } }  # Maintain the gap.
+  - name: medium  # 56px container.
+    description: medium split button.  # Material size.
+    priority: 3  # Mutually exclusive.
+    when: { op: eq, args: [{ ref: properties.size }, medium] }  # Match requested size.
+    overrides:  # Outer corners stay fully rounded.
+      - target: primary_action  # Measure text with asymmetric padding.
+        layout: { height: 56, min_width: 56, padding: { top: 0, right: 24, bottom: 0, left: 24 } }  # Leading insets.
+        style: { corner_radius: { top_left: 28, bottom_left: 28, top_right: &lead2 { op: if, args: [{ ref: state.primary_active }, 12, 4] }, bottom_right: *lead2 } }  # Active inner corners.
+      - target: menu_button  # Reserve the disclosure target.
+        layout: { height: 56, width: 56 }  # Independent of label.
+        style: { corner_radius: { top_right: 28, bottom_right: 28, top_left: &end2 { op: if, args: [*open, 28, { op: if, args: [{ ref: state.menu_active }, 12, 4] }] }, bottom_left: *end2 } }  # Rounded while expanded.
+      - { target: caption, style: { typography: { font_size: 16, line_height: 24 } } }  # Scale label.
+      - { target: arrow, layout: { width: 26, height: 26 } }  # Scale arrow.
+      - { target: options, layout: { offset_y: 60 } }  # Maintain the gap.
+  - name: large  # 96px container.
+    description: large split button.  # Material size.
+    priority: 4  # Mutually exclusive.
+    when: { op: eq, args: [{ ref: properties.size }, large] }  # Match requested size.
+    overrides:  # Outer corners stay fully rounded.
+      - target: primary_action  # Measure text with asymmetric padding.
+        layout: { height: 96, min_width: 96, padding: { top: 0, right: 48, bottom: 0, left: 48 } }  # Leading insets.
+        style: { corner_radius: { top_left: 48, bottom_left: 48, top_right: &lead3 { op: if, args: [{ ref: state.primary_active }, 20, 8] }, bottom_right: *lead3 } }  # Active inner corners.
+      - target: menu_button  # Reserve the disclosure target.
+        layout: { height: 96, width: 96 }  # Independent of label.
+        style: { corner_radius: { top_right: 48, bottom_right: 48, top_left: &end3 { op: if, args: [*open, 48, { op: if, args: [{ ref: state.menu_active }, 20, 8] }] }, bottom_left: *end3 } }  # Rounded while expanded.
+      - { target: caption, style: { typography: { font_size: 24, line_height: 32 } } }  # Scale label.
+      - { target: arrow, layout: { width: 38, height: 38 } }  # Scale arrow.
+      - { target: options, layout: { offset_y: 100 } }  # Maintain the gap.
+  - name: extra_large  # 136px container.
+    description: extra large split button.  # Material size.
+    priority: 5  # Mutually exclusive.
+    when: { op: eq, args: [{ ref: properties.size }, extra_large] }  # Match requested size.
+    overrides:  # Outer corners stay fully rounded.
+      - target: primary_action  # Measure text with asymmetric padding.
+        layout: { height: 136, min_width: 136, padding: { top: 0, right: 64, bottom: 0, left: 64 } }  # Leading insets.
+        style: { corner_radius: { top_left: 68, bottom_left: 68, top_right: &lead4 { op: if, args: [{ ref: state.primary_active }, 20, 12] }, bottom_right: *lead4 } }  # Active inner corners.
+      - target: menu_button  # Reserve the disclosure target.
+        layout: { height: 136, width: 136 }  # Independent of label.
+        style: { corner_radius: { top_right: 68, bottom_right: 68, top_left: &end4 { op: if, args: [*open, 68, { op: if, args: [{ ref: state.menu_active }, 20, 12] }] }, bottom_left: *end4 } }  # Rounded while expanded.
+      - { target: caption, style: { typography: { font_size: 32, line_height: 40 } } }  # Scale label.
+      - { target: arrow, layout: { width: 50, height: 50 } }  # Scale arrow.
+      - { target: options, layout: { offset_y: 140 } }  # Maintain the gap.
+  - name: tonal  # tonal emphasis.
+    description: Apply the tonal color roles.  # Both halves.
+    priority: 10  # Independent of dimensions.
+    when: { op: eq, args: [{ ref: properties.color }, tonal] }  # Color selection.
+    overrides:  # Same palette on each half.
+      - { target: primary_action, style: &tonal { background_color: { ref: tokens.secondary_container } } }  # Container.
+      - { target: menu_button, style: *tonal }  # Matching surface.
+      - { target: caption, style: { typography: { color: { ref: tokens.on_secondary_container } } } }  # Label.
+      - { target: arrow, style: { foreground_color: { ref: tokens.on_secondary_container } } }  # Arrow.
+  - name: outlined  # outlined emphasis.
+    description: Apply the outlined color roles.  # Both halves.
+    priority: 11  # Independent of dimensions.
+    when: { op: eq, args: [{ ref: properties.color }, outlined] }  # Color selection.
+    overrides:  # Same palette on each half.
+      - { target: primary_action, style: &outlined { background_color: "#00000000", border_color: { ref: tokens.outline_variant }, border_width: 1 } }  # Container.
+      - { target: menu_button, style: *outlined }  # Matching surface.
+      - { target: caption, style: { typography: { color: { ref: tokens.on_surface_variant } } } }  # Label.
+      - { target: arrow, style: { foreground_color: { ref: tokens.on_surface_variant } } }  # Arrow.
+  - name: elevated  # elevated emphasis.
+    description: Apply the elevated color roles.  # Both halves.
+    priority: 12  # Independent of dimensions.
+    when: { op: eq, args: [{ ref: properties.color }, elevated] }  # Color selection.
+    overrides:  # Same palette on each half.
+      - { target: primary_action, style: &elevated { background_color: { ref: tokens.surface_container_low }, shadow: { color: "#00000033", offset_x: 0, offset_y: 1, blur_radius: 3 } } }  # Container.
+      - { target: menu_button, style: *elevated }  # Matching surface.
+      - { target: caption, style: { typography: { color: { ref: tokens.primary } } } }  # Label.
+      - { target: arrow, style: { foreground_color: { ref: tokens.primary } } }  # Arrow.
+behavior:  # Local popup state.
+  state_management: uncontrolled  # Menu visibility is transient.
+  interactions:  # Adapters convert touch cancellation and focus loss to cancel.
+    - name: activate_primary  # Invoke directly.
+      description: Perform the leading action.  # No menu event.
+      trigger: { type: activate, target: primary_action }  # Keyboard or pointer.
+      when: *enabled  # Ignore disabled controls.
+      actions:  # One event per activation.
+        - &close { type: set_state, state: open, value: false }  # Close any open list.
+        - { type: emit_event, event: activated, payload: {} }  # Host command.
+    - name: toggle_menu  # Never trigger the primary command.
+      description: Toggle the menu and rotate the arrow.  # Disabled when no entries.
+      trigger: { type: activate, target: menu_button }  # Enter, Space or click.
+      when: *enabled  # Respect disabled.
+      actions: [{ type: set_state, state: open, value: { op: not, args: [{ ref: state.open }] } }]  # Toggle.
+    - name: dismiss  # Also normalize nested selection and dismissal to cancel.
+      description: Close and return focus to the menu button.  # No primary activation.
+      trigger: { type: cancel, target: split_button }  # Escape or outside press.
+      actions: [*close]  # Restore the resting shape.
+    - name: primary_pointer_enter  # Independent press and hover feedback.
+      description: Update the primary inner corners.  # Keep the outer edge fixed.
+      trigger: { type: pointer_enter, target: primary_action }  # pointer_enter.
+      when: *enabled  # No feedback when disabled.
+      actions: [{ type: set_state, state: primary_active, value: true }]  # Local state.
+    - name: primary_pointer_down  # Independent press and hover feedback.
+      description: Update the primary inner corners.  # Keep the outer edge fixed.
+      trigger: { type: pointer_down, target: primary_action }  # pointer_down.
+      when: *enabled  # No feedback when disabled.
+      actions: [{ type: set_state, state: primary_active, value: true }]  # Local state.
+    - name: primary_pointer_up  # Independent press and hover feedback.
+      description: Update the primary inner corners.  # Keep the outer edge fixed.
+      trigger: { type: pointer_up, target: primary_action }  # pointer_up.
+      when: *enabled  # No feedback when disabled.
+      actions: [{ type: set_state, state: primary_active, value: false }]  # Local state.
+    - name: primary_pointer_leave  # Independent press and hover feedback.
+      description: Update the primary inner corners.  # Keep the outer edge fixed.
+      trigger: { type: pointer_leave, target: primary_action }  # pointer_leave.
+      when: *enabled  # No feedback when disabled.
+      actions: [{ type: set_state, state: primary_active, value: false }]  # Local state.
+    - name: primary_cancel  # Independent press and hover feedback.
+      description: Update the primary inner corners.  # Keep the outer edge fixed.
+      trigger: { type: cancel, target: primary_action }  # cancel.
+      when: *enabled  # No feedback when disabled.
+      actions: [{ type: set_state, state: primary_active, value: false }]  # Local state.
+    - name: menu_pointer_enter  # Independent press and hover feedback.
+      description: Update the menu inner corners.  # Keep the outer edge fixed.
+      trigger: { type: pointer_enter, target: menu_button }  # pointer_enter.
+      when: *enabled  # No feedback when disabled.
+      actions: [{ type: set_state, state: menu_active, value: true }]  # Local state.
+    - name: menu_pointer_down  # Independent press and hover feedback.
+      description: Update the menu inner corners.  # Keep the outer edge fixed.
+      trigger: { type: pointer_down, target: menu_button }  # pointer_down.
+      when: *enabled  # No feedback when disabled.
+      actions: [{ type: set_state, state: menu_active, value: true }]  # Local state.
+    - name: menu_pointer_up  # Independent press and hover feedback.
+      description: Update the menu inner corners.  # Keep the outer edge fixed.
+      trigger: { type: pointer_up, target: menu_button }  # pointer_up.
+      when: *enabled  # No feedback when disabled.
+      actions: [{ type: set_state, state: menu_active, value: false }]  # Local state.
+    - name: menu_pointer_leave  # Independent press and hover feedback.
+      description: Update the menu inner corners.  # Keep the outer edge fixed.
+      trigger: { type: pointer_leave, target: menu_button }  # pointer_leave.
+      when: *enabled  # No feedback when disabled.
+      actions: [{ type: set_state, state: menu_active, value: false }]  # Local state.
+    - name: menu_cancel  # Independent press and hover feedback.
+      description: Update the menu inner corners.  # Keep the outer edge fixed.
+      trigger: { type: cancel, target: menu_button }  # cancel.
+      when: *enabled  # No feedback when disabled.
+      actions: [{ type: set_state, state: menu_active, value: false }]  # Local state.
+animations:  # Reverse from the current frame. Skip motion and press ripples when requested.
+  - { target: primary_action, properties: [style.corner_radius], duration_ms: 200, easing: expressive_effects, respect_reduced_motion: true }  # Default Effects.
+  - { target: menu_button, properties: [style.corner_radius], duration_ms: 200, easing: expressive_effects, respect_reduced_motion: true }  # Default Effects.
+  - { target: arrow, properties: [style.rotation_degrees], duration_ms: 400, easing: expressive_spatial, respect_reduced_motion: true }  # Half-turn.
+responsive: []  # Constrain the label before shrinking the trailing button.
+accessibility: { role: group, name: { ref: properties.label }, focusable: false }  # Two tab stops.
+acceptance:  # Separate invocation paths.
+  behavior:  # Check events.
+    - name: save  # Primary action.
+      description: Invoke without opening.  # Single command.
+      given: { properties.disabled: false }  # Enabled.
+      when: [{ trigger: { type: activate, target: primary_action } }]  # Activate.
+      expect:  # Exactly one event.
+        - { type: event, event: activated, count: 1, payload: {} }  # No payload.
+        - { type: value, ref: state.open, equals: false }  # Remains closed.
+    - name: open_menu  # Separate action.
+      description: Show related commands.  # No save.
+      given: { state.open: false }  # Start closed.
+      when: [{ trigger: { type: activate, target: menu_button } }]  # Activate.
+      expect:  # The icon rotates.
+        - { type: value, ref: state.open, equals: true }  # Open.
+  visual:  # Compare the expanded state.
+    - name: expanded  # Small default.
+      description: Fully round the menu segment and invert the arrow.  # End frame.
+      viewport: { width: 400, height: 360 }  # Preview.
+      given: { state.open: true }  # Expanded.
+      expect:  # Independent motion.
+        - { target: arrow, path: style.rotation_degrees, equals: 180 }  # Half-turn.
+        - { target: menu_button, path: style.corner_radius.top_left, equals: 20 }  # Fully round.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Rasterization.

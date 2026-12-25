@@ -1,0 +1,617 @@
+export { MainWindow, Settings } from "../ui/app-window.slint";
+import { BottomSheet, BottomSheetVariant } from "../ui/bottom-sheet.slint";
+export { CoverLoader } from "../ui/cover-gallery.slint";
+import { CoverGallery } from "../ui/cover-gallery.slint";
+export { LoadingIndicatorMotion } from "../ui/loading-indicator.slint";
+import { LoadingIndicator, LoadingIndicatorVariant } from "../ui/loading-indicator.slint";
+export { SearchFilter } from "../ui/search.slint";
+export { DatePickerVariant, DateCalendar, CivilDate } from "../ui/date-picker.slint";
+import { DatePicker, DatePickerVariant } from "../ui/date-picker.slint";
+export { DropdownFilter, DropdownResults } from "../ui/exposed-dropdown-menu.slint";
+import { ExposedDropdownMenu, DropdownMode } from "../ui/exposed-dropdown-menu.slint";
+export { Theme } from "../ui/theme.slint";
+import { Theme } from "../ui/theme.slint";
+import { GridView, GridSelection } from "../ui/grid-view.slint";
+export { ButtonGroupModels } from "../ui/button-group.slint";
+export { ProgressGeometry, ProgressPaths } from "../ui/progress-indicator.slint";
+import { ProgressIndicator } from "../ui/progress-indicator.slint";
+import { ButtonGroup, ButtonGroupVariant, ButtonGroupSelection, ButtonGroupSize } from "../ui/button-group.slint";
+import { Button, ButtonColor, ButtonVariant } from "../ui/button.slint";
+import { SplitButton, SplitButtonSize, SplitButtonColor } from "../ui/split-button.slint";
+import { ExtendedFab, ExtendedFabVariant } from "../ui/extended-fab.slint";
+import { FloatingActionButton, FloatingActionButtonVariant } from "../ui/floating-action-button.slint";
+import { FabMenu, FabMenuColor, FabMenuSize } from "../ui/fab-menu.slint";
+import { IconButton, IconButtonSize, IconButtonWidth, IconButtonVariant } from "../ui/icon-button.slint";
+import { Badge } from "../ui/badge.slint";
+import { Card, CardVariant } from "../ui/card.slint";
+import { Switch } from "../ui/switch.slint";
+import { Checkbox } from "../ui/checkbox.slint";
+import { RadioButton } from "../ui/radio-button.slint";
+import { Slider } from "../ui/slider.slint";
+import { ScrollField } from "../ui/scroll-field.slint";
+import { TimePicker } from "../ui/time-picker.slint";
+import { Lists, ListVariant } from "../ui/lists.slint";
+import { ScrollView } from "../ui/scroll-view.slint";
+import { ModalDialog } from "../ui/dialog.slint";
+import { Divider } from "../ui/divider.slint";
+import { Snackbar } from "../ui/snackbar.slint";
+import { Carousel, CarouselLayout } from "../ui/carousel.slint";
+
+export component DividerFixture inherits Window {
+    width: 160px;
+    height: 96px;
+    background: Theme.surface;
+    in property <bool> rtl;
+    Divider { y: 12px; }
+    Divider { y: 36px; inset-start: 16px; inset-end: 24px; rtl: root.rtl; }
+    Divider { x: 80px; orientation: vertical; inset-start: 8px; inset-end: 12px; }
+    Divider { y: 60px; inset-start: 100px; inset-end: 100px; }
+}
+
+export component DialogFixture inherits Window {
+    width: 320px;
+    height: 360px;
+    out property <int> cancellations;
+    out property <int> confirmations;
+    ModalDialog {
+        open: true;
+        title: "Reset settings?";
+        dismiss-label: "Keep my changes";
+        confirm-label: "Restore all defaults";
+        dismissed => { root.cancellations += 1; }
+        confirmed => { root.confirmations += 1; }
+    }
+}
+
+export component ListsFixture inherits Window {
+    width: 320px;
+    height: 240px;
+    background: #ffffff;
+    in property <ListVariant> variant;
+    in property <string> selected;
+    out property <length> extent: tracks.preferred-height;
+    callback primary(string);
+    callback details(string);
+    tracks := Lists {
+        y: 0px;
+        width: parent.width;
+        height: self.preferred-height;
+        variant: root.variant;
+        selected-id: root.selected;
+        items: [
+            { id: "blue", headline: "Blue hour", leading-icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/music-note.svg"),
+              action-icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/info.svg"), action-label: "Blue hour details" },
+            { id: "day", headline: "Daybreak", supporting-text: "Morning mix", trailing-text: "3:42" },
+            { id: "first", headline: "First light", overline: "Favorites", supporting-text: "Morning mix", disabled: true }
+        ];
+        item-activated(id) => { root.primary(id); }
+        action-activated(id) => { root.details(id); }
+    }
+}
+
+export component GridFixture inherits Window {
+    width: 420px;
+    height: 220px;
+    in property <int> count: 10000;
+    in property <bool> custom;
+    in property <int> columns;
+    in property <GridSelection> mode: single;
+    in-out property <[string]> selected: [];
+    out property <int> first: grid.first-index;
+    out property <int> rendered: grid.visible-count;
+    out property <int> actual-columns: grid.column-count;
+    grid := GridView {
+        width: parent.width; height: parent.height;
+        columns: root.columns;
+        item-count: root.count;
+        item-id(i) => { return "id" + i; }
+        item-label(i) => { return "Item " + i; }
+        custom-content: root.custom;
+        for slot in grid.visible-count: Rectangle {
+            visible: root.custom;
+            width: grid.cell-width - 16px;
+            height: 24px;
+            x: grid.cell-x(grid.first-index + slot) + 8px;
+            y: grid.cell-y(grid.first-index + slot) + 8px;
+            background: #119977;
+        }
+        selection-mode: root.mode;
+        selected-ids: root.selected;
+        selected-ids-changed(ids) => { root.selected = ids; }
+    }
+}
+
+export component ScrollViewFixture inherits Window {
+    width: 240px;
+    height: 200px;
+    in property <bool> disabled;
+    in property <bool> passive;
+    in property <length> total: 400px;
+    out property <length> horizontal: view.offset-x;
+    out property <length> vertical: view.offset-y;
+    view := ScrollView {
+        width: root.width;
+        height: root.height;
+        content-width: 480px;
+        content-height: root.total;
+        direction: both;
+        scroll-behavior: instant;
+        disabled: root.disabled;
+        interactive: !root.passive;
+        Rectangle { background: #fef7ff; }
+    }
+}
+
+export component DropdownFixture inherits Window {
+    in property <bool> long-list;
+    width: 320px;
+    height: 360px;
+    in property <bool> editable;
+    in property <bool> disabled;
+    out property <bool> expanded: field.expanded;
+    out property <string> value: field.display-value;
+    callback proposal(string);
+    field := ExposedDropdownMenu {
+        x: 20px;
+        y: 20px;
+        width: 280px;
+        window-width: root.width;
+        window-height: root.height;
+        disabled: root.disabled;
+        mode: root.editable ? DropdownMode.editable : DropdownMode.read-only;
+        items: root.long-list ? [
+            { id: "a", label: "Apple" }, { id: "b", label: "Berry" }, { id: "c", label: "Cherry" },
+            { id: "d", label: "Date" }, { id: "e", label: "Elderberry" }, { id: "f", label: "Fig" },
+            { id: "g", label: "Grape" }, { id: "h", label: "Honeydew" }
+        ] : [{ id: "a", label: "Apple" }, { id: "b", label: "Berry", disabled: true }, { id: "c", label: "Cherry" }];
+        selected-id: "a";
+        selected-id-changed(id) => { root.proposal(id); }
+    }
+}
+
+export component DateFixture inherits Window {
+    width: 460px;
+    height: 620px;
+    in property <DatePickerVariant> variant;
+    in property <bool> disabled;
+    out property <bool> opened: picker.open;
+    out property <string> draft: picker.draft;
+    out property <string> cursor: picker.cursor.iso;
+    callback request(string);
+    picker := DatePicker {
+        x: 20px; y: 20px; width: 240px;
+        window-width: root.width; window-height: root.height;
+        variant: root.variant;
+        disabled: root.disabled;
+        selected-date: "2024-02-28";
+        today: "2024-02-14";
+        selected-date-changed(value) => { root.request(value); }
+    }
+}
+
+export component ProgressFixture inherits Window {
+    width: 280px;
+    height: 108px;
+    background: white;
+    in property <float> progress: 0.5;
+    in property <bool> unknown;
+    in property <bool> wave: true;
+    ProgressIndicator {
+        x: 20px; y: 20px;
+        progress: root.progress;
+        indeterminate: root.unknown;
+        wavy: root.wave;
+    }
+    ProgressIndicator {
+        x: 20px; y: 44px;
+        variant: circular;
+        progress: root.progress;
+        indeterminate: root.unknown;
+        wavy: root.wave;
+    }
+}
+
+export component CoverRefreshFixture inherits Window {
+    width: 600px;
+    height: 252px;
+    callback completed(bool);
+    CoverGallery {
+        width: parent.width;
+        refreshed(ok) => { root.completed(ok); }
+    }
+}
+
+export component LoadingIndicatorFixture inherits Window {
+    width: 64px;
+    height: 64px;
+    background: #ffffff;
+    in property <bool> active: true;
+    in property <LoadingIndicatorVariant> variant: default;
+    LoadingIndicator {
+        x: 8px;
+        y: 8px;
+        active: root.active;
+        variant: root.variant;
+        accessible-name: "Refreshing covers";
+    }
+}
+
+export component BottomSheetFixture inherits Window {
+    width: 360px;
+    height: 640px;
+    background: white;
+    in property <bool> open;
+    in property <bool> modal;
+    callback dismissed();
+    callback background-activated();
+    TouchArea { clicked => { root.background-activated(); } }
+    BottomSheet {
+        open: root.open;
+        variant: root.modal ? BottomSheetVariant.modal : BottomSheetVariant.standard;
+        title: "Cover selection";
+        dismissed => { root.dismissed(); }
+        Rectangle { height: 300px; background: #e8def8; }
+    }
+}
+
+export component ButtonGroupFixture inherits Window {
+    width: 320px;
+    height: 180px;
+    background: white;
+    in-out property <[string]> selected-ids <=> group.selected-ids;
+    in property <ButtonGroupSelection> mode: single;
+    in property <ButtonGroupVariant> variant: standard;
+    in property <ButtonGroupSize> size: s;
+    in property <bool> required;
+    in property <bool> disabled;
+    callback change([string]);
+    callback action(string);
+    group := ButtonGroup {
+        width: 300px;
+        selection-mode: root.mode;
+        selection-required: root.required;
+        variant: root.variant;
+        size: root.size;
+        disabled: root.disabled;
+        selected-ids-changed(ids) => { root.change(ids); }
+        item-activated(id) => { root.action(id); }
+    }
+}
+
+export component CarouselFixture inherits Window {
+    width: 480px;
+    height: 200px;
+    background: #ff00ff;
+    in property <CarouselLayout> layout: multi-browse;
+    in property <int> current-index: 1;
+    in property <bool> centered;
+    callback proposal(int);
+    Carousel {
+        width: parent.width;
+        height: parent.height;
+        layout: root.layout;
+        alignment: root.centered ? center : start;
+        current-index: root.current-index;
+        current-index-changed(i) => { root.proposal(i); }
+        items: [
+            { source: @image-url("../../../../skills/cross-framework-ui-components/assets/components/layout/carousel/alpine.svg"), label: "Alpine lake", alt-text: "Pines beside a blue mountain lake", aspect-ratio: 1.5 },
+            { source: @image-url("../../../../skills/cross-framework-ui-components/assets/components/layout/carousel/dunes.svg"), label: "Dune sea", alt-text: "A red sun above windswept dunes", aspect-ratio: 0.8 },
+            { source: @image-url("../../../../skills/cross-framework-ui-components/assets/components/layout/carousel/coast.svg"), label: "Sea cliffs", alt-text: "A lighthouse on a rocky coast", aspect-ratio: 1.77 },
+            { source: @image-url("../../../../skills/cross-framework-ui-components/assets/components/layout/carousel/night.svg"), label: "Northern lights", alt-text: "Green aurora over the fjord", aspect-ratio: 0.65 },
+        ];
+    }
+}
+
+export component SnackbarFixture inherits Window {
+    width: 320px;
+    height: 180px;
+    background: #fff;
+    in property <bool> open: true;
+    in property <int> duration-ms: 0;
+    in property <string> message: "Item removed";
+    callback action();
+    callback dismiss();
+    Snackbar {
+        open: root.open;
+        duration-ms: root.duration-ms;
+        message: root.message;
+        action-label: "Undo";
+        action-activated => { root.action(); }
+        dismissed => { root.dismiss(); }
+    }
+}
+
+export component TimeFixture inherits Window {
+    width: 320px;
+    height: 480px;
+    in-out property <int> hour: 9;
+    in-out property <int> minute: 30;
+    in property <bool> full-day;
+    in property <bool> disabled;
+    out property <bool> valid: picker.valid;
+    picker := TimePicker {
+        y: 0px;
+        width: parent.width;
+        format: root.full-day ? twenty-four-hour : twelve-hour;
+        variant: dial;
+        disabled: root.disabled;
+        hour: root.hour;
+        minute: root.minute;
+        time-changed(h, m) => { root.hour = h; root.minute = m; }
+    }
+}
+
+export component ScrollFixture inherits Window {
+    width: 320px;
+    height: 180px;
+    in property <int> value;
+    in property <bool> looping;
+    in property <bool> disabled;
+    in property <int> step: 1;
+    callback proposal(int);
+    ScrollField {
+        x: 0px;
+        y: 0px;
+        value: root.value;
+        looping: root.looping;
+        disabled: root.disabled;
+        step: root.step;
+        value-changed(next) => { root.proposal(next); }
+    }
+}
+import { StandardImage } from "../ui/image.slint";
+import { TextField, TextFieldVariant } from "../ui/text-field.slint";
+
+export component BadgeFixture inherits Window {
+    width: 320px;
+    height: 180px;
+    in property <string> label;
+    out property <length> badge-width: badge.width;
+    out property <length> badge-height: badge.height;
+    badge := Badge {
+        variant: large;
+        label: root.label;
+    }
+}
+
+export component AudioControls inherits Window {
+    width: 320px;
+    height: 180px;
+    background: #000;
+    in property <bool> selected;
+    in property <bool> disabled;
+    in property <float> value;
+    callback select(bool);
+    callback adjust(float);
+    RadioButton {
+        x: 0px;
+        y: 0px;
+        disabled: root.disabled;
+        selected: root.selected;
+        selected-changed(next) => { root.select(next); }
+    }
+    Slider {
+        x: 0px;
+        y: 60px;
+        width: 240px;
+        minimum: -50;
+        maximum: 50;
+        value: root.value;
+        disabled: root.disabled;
+        value-changed(next) => { root.adjust(next); }
+    }
+}
+
+export component ExtendedFabFixture inherits Window {
+    width: 320px;
+    height: 180px;
+    background: #ffffff;
+    in property <ExtendedFabVariant> variant: small;
+    in property <bool> expanded: true;
+    in property <bool> disabled;
+    out property <length> target-width: control.width;
+    out property <length> target-height: control.height;
+    callback activated();
+    control := ExtendedFab {
+        x: 16px;
+        y: 16px;
+        variant: root.variant;
+        expanded: root.expanded;
+        disabled: root.disabled;
+        activated => { root.activated(); }
+    }
+}
+
+export component FloatingActionButtonFixture inherits Window {
+    width: 200px;
+    height: 160px;
+    background: #ffffff;
+    in property <bool> shown: true;
+    in property <FloatingActionButtonVariant> variant: FloatingActionButtonVariant.fab;
+    out property <length> target-width: fab.width;
+    callback activated();
+    fab := FloatingActionButton {
+        x: parent.width - self.width - 16px;
+        y: parent.height - self.height - 16px;
+        shown: root.shown;
+        variant: root.variant;
+        activated => { root.activated(); }
+    }
+}
+
+export component FabMenuFixture inherits Window {
+    width: 360px;
+    height: 480px;
+    background: #ffffff;
+    in property <FabMenuColor> color-option: primary;
+    in property <FabMenuSize> size-option: default;
+    in property <bool> expanded;
+    callback requested(bool);
+    callback activated(string);
+    FabMenu {
+        width: parent.width;
+        height: parent.height;
+        color-option: root.color-option;
+        size: root.size-option;
+        expanded: root.expanded;
+        expanded-changed(next) => { root.requested(next); }
+        item-activated(id) => { root.activated(id); }
+    }
+}
+
+export component IconButtonFixture inherits Window {
+    width: 200px;
+    height: 160px;
+    background: #ffffff;
+    in property <bool> toggle;
+    in property <bool> selected;
+    in property <bool> disabled;
+    in property <IconButtonSize> size-option: small;
+    in property <IconButtonWidth> width-option: default;
+    out property <length> target-width: control.width;
+    out property <length> target-height: control.height;
+    callback activated();
+    callback requested(bool);
+    control := IconButton {
+        x: 0px;
+        y: 0px;
+        size: root.size-option;
+        width-option: root.width-option;
+        variant: root.toggle ? IconButtonVariant.toggle : IconButtonVariant.default;
+        selected: root.selected;
+        disabled: root.disabled;
+        activated => { root.activated(); }
+        selected-changed(value) => { root.requested(value); }
+    }
+}
+
+export component MaterialControls inherits Window {
+    width: 320px;
+    height: 180px;
+    background: #ffffff;
+    in property <ButtonColor> color-option: filled;
+    in property <ButtonVariant> variant: default;
+    in property <CardVariant> card-variant: elevated;
+    in property <bool> selected;
+    in property <bool> disabled;
+    callback activated();
+    callback requested(bool);
+    out property <length> radius: button.border-radius;
+
+    button := Button {
+        x: 16px;
+        y: 16px;
+        width: 112px;
+        variant: root.variant;
+        color-option: root.color-option;
+        selected: root.selected;
+        disabled: root.disabled;
+        activated => { root.activated(); }
+        selected-changed(value) => { root.requested(value); }
+    }
+    Card {
+        x: 16px;
+        y: 80px;
+        width: 160px;
+        variant: root.card-variant;
+        Rectangle { height: 20px; background: red; }
+    }
+}
+
+export component SplitButtonFixture inherits Window {
+    width: 480px;
+    height: 400px;
+    in property <SplitButtonSize> size;
+    in property <bool> disabled;
+    out property <int> control-height: pair.height / 1px;
+    out property <int> control-width: round(pair.width / 1px);
+    out property <bool> expanded: pair.expanded;
+    out property <int> activations;
+    out property <string> selection;
+    pair := SplitButton {
+        x: 20px;
+        y: 20px;
+        size: root.size;
+        disabled: root.disabled;
+        window-width: root.width;
+        window-height: root.height;
+        activated => { root.activations += 1; }
+        item-activated(id) => { root.selection = id; }
+    }
+}
+
+export component Controls inherits Window {
+    width: 320px;
+    height: 180px;
+    background: #000;
+    in property <bool> checked;
+    in property <bool> disabled;
+    in property <bool> custom;
+    in property <bool> compact;
+    callback requested(bool);
+    callback saved();
+    in property <bool> show-profile;
+    in property <bool> read-only;
+    in property <bool> invalid;
+    in property <bool> indeterminate;
+    in property <string> value: "A";
+    callback proposed(string);
+
+    Card {
+        y: 0px;
+        width: 320px;
+        background-color: root.custom ? #211F26 : #F7F2FA;
+        corner-radius: root.custom ? 0px : 12px;
+        gap: root.compact ? 8px : 12px;
+        Rectangle { height: 10px; background: red; }
+        Rectangle { height: 10px; background: blue; }
+    }
+    Switch {
+        x: 0px;
+        y: 80px;
+        checked: root.checked;
+        disabled: root.disabled;
+        checked-changed(next) => { root.requested(next); }
+    }
+    Checkbox {
+        x: 112px;
+        y: 80px;
+        checked: root.checked;
+        indeterminate: root.indeterminate;
+        error: root.invalid;
+        disabled: root.disabled;
+        checked-changed(next) => { root.requested(next); }
+    }
+    Button {
+        x: 0px;
+        y: 130px;
+        width: 88px;
+        label: "Save";
+        disabled: root.disabled;
+        activated => { root.saved(); }
+    }
+
+    if root.show-profile : Rectangle {
+        background: black;
+        StandardImage {
+            x: 80px;
+            y: 0px;
+            width: 160px;
+            height: 88px;
+            corner-radius: 12px;
+            fit: cover;
+        }
+        TextField {
+            x: 20px;
+            y: 96px;
+            width: 280px;
+            value: root.value;
+            disabled: root.disabled;
+            read-only: root.read-only;
+            variant: root.invalid ? TextFieldVariant.filled : TextFieldVariant.outlined;
+            supporting-text: "Name";
+            error-text: root.invalid ? "Too short" : "";
+            value-changed(next) => { root.proposed(next); }
+        }
+    }
+}

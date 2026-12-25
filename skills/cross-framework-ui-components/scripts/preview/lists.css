@@ -1,0 +1,124 @@
+.material-lists {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.material-lists[data-variant="segmented"] { gap: var(--list-gap, 2px); }
+.material-lists > li {
+  --corners: var(--list-radius, 4px);
+  --large: var(--list-large, 16px);
+  --item-ink: var(--list-ink, var(--color-on-surface));
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex: none;
+  position: relative;
+  align-items: center;
+  background: var(--list-surface, var(--color-surface));
+  color: var(--list-secondary, var(--color-on-surface-variant));
+  border-radius: var(--top, var(--corners)) var(--top, var(--corners))
+    var(--bottom, var(--corners)) var(--bottom, var(--corners));
+  overflow: hidden;
+  isolation: isolate;
+}
+.material-lists[data-variant="segmented"] > li:first-child { --top: var(--large); }
+.material-lists[data-variant="segmented"] > li:last-child { --bottom: var(--large); }
+.material-lists > li:has(.list-body:enabled:hover) { border-radius: var(--list-hover-radius, 12px); }
+.material-lists > li:is([data-selected="true"], :has(.list-body:focus-visible, .list-body:enabled:active)) {
+  border-radius: var(--large);
+}
+.material-lists > li[data-selected="true"] {
+  --item-ink: var(--list-on-selected, var(--color-on-secondary-container));
+  background: var(--list-selected, var(--color-secondary-container));
+  color: var(--item-ink);
+}
+.material-lists .list-body, .material-lists .list-action {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: 400 14px/20px Inter, sans-serif;
+}
+.material-lists .list-body {
+  text-align: start;
+  padding: 8px var(--list-inset, 16px);
+  gap: var(--list-inset, 16px);
+  flex: 1;
+  min-height: var(--list-one, 56px);
+  box-sizing: border-box;
+}
+.material-lists [data-lines="2"] > .list-body { min-height: var(--list-two, 72px); }
+.material-lists [data-lines="3"] > .list-body { min-height: var(--list-three, 88px); }
+.material-lists [data-lines="3"] .list-icon { align-self: flex-start; margin-top: 4px; }
+.material-lists .list-body:not(:last-child) { padding-inline-end: 4px; }
+.material-lists > li > button + button { flex: none; margin-inline-end: 4px; }
+.material-lists .list-copy { flex: 1; min-width: 0; }
+.material-lists .list-copy > span, .material-lists .list-trailing {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.material-lists .list-headline { font-size: 16px; line-height: 24px; color: var(--item-ink); }
+.material-lists .list-overline, .material-lists .list-trailing { font: 500 12px/16px Inter, sans-serif; }
+.material-lists .list-trailing { max-width: 30%; }
+.material-lists .list-icon {
+  width: var(--list-icon, 24px);
+  height: var(--list-icon, 24px);
+  flex: none;
+  background: currentColor;
+  mask: center / contain no-repeat;
+}
+.material-lists .list-action {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  overflow: hidden;
+  justify-content: center;
+}
+.material-lists :is(.list-body, .list-action):disabled {
+  --item-ink: var(--list-ink, var(--color-on-surface));
+  opacity: var(--list-disabled, .38);
+  color: var(--item-ink);
+  cursor: default;
+}
+.material-lists :is(.list-body, .list-action):focus-visible {
+  outline: 3px solid var(--list-primary, var(--color-primary));
+  outline-offset: -4px;
+  border-radius: 16px;
+}
+.material-lists :is(.list-body, .list-action)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--item-ink);
+  opacity: 0;
+  pointer-events: none;
+}
+.material-lists :is(.list-body, .list-action):enabled:hover::before { opacity: var(--list-hover, .08); }
+.material-lists :is(.list-body, .list-action):enabled:active::before { opacity: var(--list-pressed, .10); }
+.material-lists :is(.list-body, .list-action) > i {
+  position: absolute;
+  pointer-events: none;
+  width: 230%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: var(--item-ink);
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .material-lists > li {
+    transition: border-radius var(--motion-fast-spatial), background-color var(--motion-effects), color var(--motion-effects);
+  }
+  .material-lists .list-headline { transition: color var(--motion-effects); }
+  .material-lists :is(.list-body, .list-action)::before { transition: opacity var(--motion-fast-effects); }
+}

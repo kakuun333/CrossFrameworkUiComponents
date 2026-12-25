@@ -1,0 +1,160 @@
+import { Theme } from "theme.slint";
+import { ActivationArea } from "activation-area.slint";
+import { PressFeedback } from "press-feedback.slint";
+import { IconButton } from "icon-button.slint";
+
+export enum ListVariant { standard, segmented }
+export struct ListEntry {
+    id: string,
+    headline: string,
+    overline: string,
+    supporting-text: string,
+    leading-icon: image,
+    trailing-text: string,
+    action-icon: image,
+    action-label: string,
+    disabled: bool,
+}
+
+component ListRow inherits Rectangle {
+    in property <ListEntry> item;
+    in property <bool> selected;
+    in property <bool> first;
+    in property <bool> last;
+    callback activated();
+    callback action-activated();
+
+    private property <bool> has-action: item.action-icon.width > 0 && item.action-label != "";
+    private property <bool> has-leading: item.leading-icon.width > 0;
+    private property <bool> over: item.overline != "";
+    private property <bool> supporting: item.supporting-text != "";
+    private property <bool> pressed: input.pressed || input.keyboard-pressed;
+    private property <bool> active: selected || input.keyboard-focus || pressed;
+    private property <length> radius: active ? 16px : input.hovered && !item.disabled ? 12px : 4px;
+    private property <length> top-radius: first && !active && (!input.hovered || item.disabled) ? 16px : radius;
+    private property <length> bottom-radius: last && !active && (!input.hovered || item.disabled) ? 16px : radius;
+    private property <color> ink: item.disabled ? Theme.on-surface : selected ? Theme.on-secondary-container : Theme.on-surface;
+    private property <color> detail: item.disabled ? Theme.on-surface : selected ? Theme.on-secondary-container : Theme.on-surface-variant;
+    // Natural periods of the Fast Spatial and Default Effects springs.
+    animate top-radius, bottom-radius { duration: 222ms; easing: spring(0.4); enabled: !root.item.disabled; }
+    animate background, ink, detail { duration: 157ms; easing: spring(0); enabled: !root.item.disabled; }
+
+    height: over && supporting ? 88px : over || supporting ? 72px : 56px;
+    border-top-left-radius: top-radius;
+    border-top-right-radius: top-radius;
+    border-bottom-left-radius: bottom-radius;
+    border-bottom-right-radius: bottom-radius;
+    clip: true;
+    background: selected ? Theme.secondary-container : Theme.surface;
+    accessible-role: list-item;
+    feedback := PressFeedback {
+        hovered: input.hovered;
+        pressed: root.pressed;
+        pressed-opacity: 0.10;
+        ink: root.ink;
+        disabled: root.item.disabled;
+    }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: root.has-action ? 56px : 16px;
+        spacing: 16px;
+        opacity: root.item.disabled ? 0.38 : 1;
+        if root.has-leading: Rectangle {
+            width: 24px;
+            Image {
+                width: 24px;
+                height: 24px;
+                y: root.over && root.supporting ? 12px : (parent.height - self.height) / 2;
+                source: root.item.leading-icon;
+                colorize: root.detail;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            min-width: 0px;
+            if root.over: Text {
+                text: root.item.overline;
+                color: root.detail;
+                font-size: 12px;
+                font-weight: 500;
+                height: 16px;
+                overflow: elide;
+            }
+            Text {
+                text: root.item.headline;
+                color: root.ink;
+                font-size: 16px;
+                height: 24px;
+                overflow: elide;
+            }
+            if root.supporting: Text {
+                text: root.item.supporting-text;
+                color: root.detail;
+                font-size: 14px;
+                height: 20px;
+                overflow: elide;
+            }
+        }
+        if root.item.trailing-text != "": Text {
+            text: root.item.trailing-text;
+            color: root.detail;
+            font-size: 12px;
+            vertical-alignment: center;
+            overflow: elide;
+            max-width: root.width / 4;
+        }
+    }
+    input := ActivationArea {
+        x: 0px;
+        width: root.has-action ? parent.width - 52px : parent.width;
+        enabled: !root.item.disabled;
+        accessible-role: button;
+        accessible-enabled: self.enabled;
+        accessible-label: root.item.headline;
+        accessible-description: root.item.overline + " " + root.item.supporting-text + " " + root.item.trailing-text;
+        accessible-checkable: true;
+        accessible-checked: root.selected;
+        accessible-action-default => { if self.enabled { root.activated(); } }
+        press-started(x, y) => { feedback.ripple(x, y); }
+        activated => { root.activated(); }
+    }
+    if input.keyboard-focus: Rectangle {
+        x: 2px; y: 2px;
+        width: input.width - 4px;
+        height: parent.height - 4px;
+        border-radius: 14px;
+        border-width: 3px;
+        border-color: Theme.primary;
+    }
+    if root.has-action: IconButton {
+        x: parent.width - self.width - 4px;
+        y: (parent.height - self.height) / 2;
+        label: root.item.action-label;
+        icon: root.item.action-icon;
+        disabled: root.item.disabled;
+        color-option: standard;
+        activated => { root.action-activated(); }
+    }
+}
+
+export component Lists inherits VerticalLayout {
+    in property <[ListEntry]> items;
+    in property <ListVariant> variant: standard;
+    in property <string> selected-id;
+    in property <string> accessible-name: "Tracks";
+    callback item-activated(string);
+    callback action-activated(string);
+    private property <bool> segmented: variant == ListVariant.segmented;
+    spacing: segmented ? 2px : 0px;
+    accessible-role: list;
+    accessible-label: accessible-name;
+    for item[index] in root.items: ListRow {
+        item: item;
+        selected: item.id == root.selected-id;
+        first: root.segmented && index == 0;
+        last: root.segmented && index == root.items.length - 1;
+        activated => { root.item-activated(item.id); }
+        action-activated => { root.action-activated(item.id); }
+    }
+}

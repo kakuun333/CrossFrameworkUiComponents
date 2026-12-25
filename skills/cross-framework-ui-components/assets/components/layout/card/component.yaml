@@ -1,0 +1,209 @@
+# Card groups related content without adding an action or taking focus from its children.
+schema_version: "1.3.0"  # Validate this contract against the portable DSL.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Shared Material color roles.
+theme: "@/styles/themes/light.yaml"  # Default when the host has no preference.
+
+component:  # Metadata used to discover this surface in the component registry.
+  name: Card  # Refer to this public name from a parent component.
+  description: Groups arbitrary content on a rounded surface with an optional background image.  # Search summary.
+  version: "1.1.0"  # Material 3 surface variants.
+  category: layout  # Keep the category consistent with the enclosing library directory.
+  tags:  # Include common names for this type of content grouping.
+    - container  # Match requests to hold multiple related controls.
+    - panel  # Match settings and dashboard panel requests.
+    - surface  # Match requests for a painted background behind content.
+    - card  # Match the component by name.
+    - elevated  # Surface with a shadow.
+    - filled  # Tonal separation.
+    - outlined  # Surface with a stroke.
+
+tokens:  # Default container colors for each treatment.
+  elevated: { type: color, value: $color_surface_container_low, description: Low container. }  # Elevated surface.
+  filled: { type: color, value: $color_surface_container_highest, description: Highest container. }  # Tonal separation.
+  outlined: { type: color, value: $color_surface, description: Surface behind a stroke. }  # Flat surface.
+  outline: { type: color, value: $color_outline_variant, description: Subtle edge. }  # One logical pixel.
+
+properties:  # Caller-owned settings affect presentation only.
+  variant: { type: enum, enum_values: [elevated, filled, outlined], required: false, default: elevated, description: Choose the surface treatment. }  # Preserve the low surface.
+  background_color:  # Paint beneath the image, including any transparent areas.
+    type: color  # Accept an sRGB hex color with an optional trailing alpha channel.
+    required: false  # The caller may keep the default light surface.
+    default: "#00000000"  # Sentinel for the variant color.
+    description: Override the variant fill or use transparent black to restore it.  # Under the image.
+  background_image:  # Resolve a supplied image key only when the input is nonempty.
+    type: string  # Permit an empty sentinel since the DSL asset type excludes empty paths.
+    required: false  # A plain card needs no image resource.
+    default: ""  # Skip the image layer entirely, including any asset lookup.
+    description: Image key or relative asset path, with an empty string selecting a solid fill.  # Usage.
+  corner_radius:  # Round all four corners by the same amount.
+    type: length  # Use nonnegative logical pixels independent of display scale.
+    required: false  # Clients may choose square corners by supplying zero.
+    default: 12  # Match a medium rounded panel at normal display scale.
+    description: Radius of the painted surface and its clipping boundary.  # Public geometry.
+  padding:  # Separate the content from all four outer edges.
+    type: length  # Reject negative insets that would push children beyond the surface.
+    required: false  # Use the standard inset unless explicitly overridden.
+    default: 16  # Keep a uniform sixteen-pixel internal margin.
+    description: Uniform logical inset surrounding the entire content slot.  # Layout contract.
+  gap:  # Control spacing between adjacent children without adding outer spacing.
+    type: length  # Interpret the value in logical pixels.
+    required: false  # Permit a compact caller-defined layout.
+    default: 12  # Separate neighboring controls by twelve logical pixels.
+    description: Vertical distance between successive children in the content slot.  # Public layout.
+
+slots:  # Expose one insertion point so callers can supply arbitrary native controls.
+  content:  # Preserve the consumer's child order inside the card.
+    description: Stack related child components vertically in declaration order.  # Composition rule.
+    min_children: 0  # Permit an empty surface while content loads.
+    max_children: null  # Accept any number of child components.
+
+state: {}  # The card stores no selection, focus or business data.
+events: {}  # Nested controls retain their own events without card-level forwarding.
+
+structure:  # Draw the public surface once around the content slot.
+  id: surface  # Stable target for the optional image override.
+  kind: container  # Provide layout and paint without introducing a button.
+  layout:  # Let the host determine width and the supplied content determine height.
+    mode: column  # Place the single slot in normal vertical flow.
+    width: fill  # Occupy the width allocated by the parent.
+    height: auto  # Include the intrinsic child heights and both vertical insets.
+    padding:  # Apply one inset to every side of the inner content area.
+      ref: properties.padding  # Resolve the caller's logical padding value.
+    overflow: clip  # Keep all child paint inside the rounded surface.
+  style:  # Set the solid base layer before any image variant.
+    corner_radius:  # Use the same radius for paint and clipping.
+      ref: properties.corner_radius  # Resolve the public radius in logical pixels.
+  children:  # Host supplied content at exactly one location.
+    - id: body  # Identify the layout wrapper for the inserted children.
+      kind: slot  # Preserve native child composition and interactions.
+      slot: content  # Match the declaration and its child-count limits above.
+      layout:  # Arrange inserted children inside the padded area.
+        mode: column  # Place the first item at the top and append later items below it.
+        width: fill  # Use the available inner width after padding.
+        height: auto  # Sum child heights and the gaps between children.
+        align: start  # Respect intrinsic control widths at the logical leading edge.
+        gap:  # Insert spacing only between adjacent items.
+          ref: properties.gap  # Resolve the caller-defined item separation.
+
+variants:  # Set the surface before applying caller overrides.
+  - name: elevated  # Level one.
+    description: Separate the low container with a soft shadow.  # Default appearance.
+    priority: 1  # Base paint.
+    when: { op: eq, args: [{ ref: properties.variant }, elevated] }  # Shadow only here.
+    overrides:  # Keep the content box unchanged.
+      - target: surface  # Outer container.
+        style: { background_color: { ref: tokens.elevated }, shadow: { color: "#00000033", offset_x: 0, offset_y: 1, blur_radius: 3 } }  # Shadow outside clipping.
+  - name: filled  # Flat tonal surface.
+    description: Use the highest container without a stroke or shadow.  # Filled appearance.
+    priority: 1  # Base paint.
+    when: { op: eq, args: [{ ref: properties.variant }, filled] }  # Exclusive variant.
+    overrides:  # Keep the content slot.
+      - { target: surface, style: { background_color: { ref: tokens.filled } } }  # Tonal contrast.
+  - name: outlined  # Flat bordered surface.
+    description: Draw a one-pixel stroke inside the surface.  # Maintain the content inset.
+    priority: 1  # Base paint.
+    when: { op: eq, args: [{ ref: properties.variant }, outlined] }  # Exclusive variant.
+    overrides:  # Include the border in the padding.
+      - target: surface  # Draw within the outer bounds.
+        style: { background_color: { ref: tokens.outlined }, border_color: { ref: tokens.outline }, border_width: 1 }  # No elevation.
+        layout: { padding: { op: max, args: [0, { op: sub, args: [{ ref: properties.padding }, 1] }] } }  # Account for the stroke.
+  - name: custom_fill  # Caller paint.
+    description: Replace only the fill of any variant.  # Preserve shadow or outline.
+    priority: 5  # After the base color.
+    when: { op: ne, args: [{ ref: properties.background_color }, "#00000000"] }  # A custom fill was supplied.
+    overrides:  # Leave other fields intact.
+      - { target: surface, style: { background_color: { ref: properties.background_color } } }  # Caller override.
+  - name: image_surface  # Identify the image-backed version of the same container.
+    description: Cover the surface with a centered image under the content.  # Painting order.
+    when:  # Test for a supplied image without trying to load an empty path.
+      op: ne  # Compare the string with the documented absence sentinel.
+      args:  # Compare the public value against the empty string.
+        - ref: properties.background_image  # Read the requested asset key.
+        - ""  # An empty key leaves the solid surface unchanged.
+    priority: 10  # Apply the image after resolving the base paint.
+    overrides:  # Keep the content tree and its geometry unchanged.
+      - target: surface  # Paint the image behind the slot.
+        style:  # Override only the optional image and its fitting mode.
+          background_image:  # Resolve this nonempty key through the host's asset mapping.
+            ref: properties.background_image  # Use the caller's image without substitution.
+          background_fit: cover  # Preserve aspect ratio and crop excess at the boundary.
+
+behavior:  # Leave activation, keyboard input and state to the inserted controls.
+  state_management: stateless  # No persistent state belongs to this container.
+  interactions: []  # Do not intercept any input intended for children.
+animations: []  # Apply presentation changes immediately without implicit transitions.
+responsive: []  # The fluid width adapts to available space without breakpoints.
+accessibility:  # Expose the group while keeping descendants accessible.
+  role: group  # Group related controls without advertising an action.
+  focusable: false  # Do not add an extra keyboard stop around the content.
+  hidden: false  # Keep the group and child semantics available to assistive technology.
+
+acceptance:  # Test the container independently from the controls a caller supplies.
+  behavior:  # Confirm that changing presentation does not create a new interaction.
+    - name: content_spacing  # Exercise the public gap binding with a nondefault value.
+      description: The content slot follows custom spacing without user input.  # Expected behavior.
+      given:  # Set the consumer's spacing preference before mounting.
+        properties.gap: 8  # Request a more compact vertical stack.
+      when: []  # Validate the initial layout without activating any controls.
+      expect:  # Check the resolved slot layout.
+        - type: node  # Inspect a structural field instead of an event.
+          target: body  # Read the insertion point containing the caller's controls.
+          path: layout.gap  # Measure the spacing between adjacent children.
+          equals: 8  # Match the supplied value in logical pixels.
+  visual:  # Compare the default surface and a customized solid card.
+    - name: default_surface  # Stable identifier for this rendering scenario.
+      description: Verify the default rounded surface and content geometry.  # Visual requirement under test.
+      viewport:  # Compare all framework renders at the same logical viewport size.
+        width: 320  # Logical width supplied by the host before measuring the component.
+        height: 180  # Logical height available to this test fixture.
+      given: {}  # Set only the listed inputs and use declared defaults elsewhere.
+      expect:  # Compare each resolved field after any transitions have settled.
+        - target: surface  # Inspect this node by its stable structure ID.
+          path: style.background_color  # Read the resolved value after bindings and overrides.
+          equals: { ref: tokens.elevated }  # Use the default color with no image.
+        - { target: surface, path: style.shadow.blur_radius, equals: 3 }  # Low elevation.
+        - target: surface  # Inspect this node by its stable structure ID.
+          path: style.corner_radius  # Read the resolved value after bindings and overrides.
+          equals: 12  # Round each outer corner by twelve logical pixels.
+        - target: surface  # Inspect this node by its stable structure ID.
+          path: layout.padding  # Read the resolved value after bindings and overrides.
+          equals: 16  # Inset all four edges equally.
+        - target: body  # Inspect this node by its stable structure ID.
+          path: layout.gap  # Read the resolved value after bindings and overrides.
+          equals: 12  # Separate adjacent items consistently.
+      tolerance:  # Limit acceptable differences when comparing actual rendered results.
+        geometry_px: 1  # Allow up to one logical pixel of rounding in measured geometry.
+        color_channel: 2  # Allow up to two steps per 8-bit color channel.
+    - name: filled  # Tonal contrast.
+      description: Use the highest container.  # Themed fill.
+      viewport: { width: 320, height: 180 }  # Shared fixture.
+      given: { properties.variant: filled }  # No custom paint.
+      expect:  # Read the resolved surface.
+        - { target: surface, path: style.background_color, equals: { ref: tokens.filled } }  # Tonal fill.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rounding.
+    - name: outlined  # Flat surface.
+      description: Show an inset outline.  # No shadow.
+      viewport: { width: 320, height: 180 }  # Shared fixture.
+      given: { properties.variant: outlined }  # No custom paint.
+      expect:  # Read the resolved edge.
+        - { target: surface, path: style.border_width, equals: 1 }  # Thin stroke.
+        - { target: surface, path: style.border_color, equals: { ref: tokens.outline } }  # Themed edge.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rounding.
+    - name: custom_surface  # Stable identifier for this rendering scenario.
+      description: Verify that the caller can change the paint and radius.  # Visual requirement under test.
+      viewport:  # Compare all framework renders at the same logical viewport size.
+        width: 320  # Logical width supplied by the host before measuring the component.
+        height: 180  # Logical height available to this test fixture.
+      given:  # Set only the listed inputs and use declared defaults elsewhere.
+        properties.background_color: "#211F26"  # Use a dark solid surface.
+        properties.corner_radius: 0  # Request square corners.
+      expect:  # Compare each resolved field after any transitions have settled.
+        - target: surface  # Inspect this node by its stable structure ID.
+          path: style.background_color  # Read the resolved value after bindings and overrides.
+          equals: "#211F26"  # Keep the exact requested dark fill.
+        - target: surface  # Inspect this node by its stable structure ID.
+          path: style.corner_radius  # Read the resolved value after bindings and overrides.
+          equals: 0  # Remove all corner rounding.
+      tolerance:  # Limit acceptable differences when comparing actual rendered results.
+        geometry_px: 1  # Allow up to one logical pixel of rounding in measured geometry.
+        color_channel: 2  # Allow up to two steps per 8-bit color channel.

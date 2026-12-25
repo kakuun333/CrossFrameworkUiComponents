@@ -1,0 +1,84 @@
+import { Scrollbar } from "scrollbar.slint";
+
+export enum ScrollDirection { vertical, horizontal, both }
+export enum ScrollbarVisibility { always, auto, hidden }
+export enum ScrollbarPlacement { overlay, reserved }
+
+export component ScrollView inherits Rectangle {
+    in property <ScrollDirection> direction: ScrollDirection.vertical;
+    in property <ScrollbarVisibility> scrollbar-visibility: ScrollbarVisibility.always;
+    in property <ScrollbarPlacement> scrollbar-placement: ScrollbarPlacement.overlay;
+    in property <ScrollBehavior> scroll-behavior: smooth;
+    in property <bool> track-visibility: true;
+    in property <bool> interactive: true;
+    in property <bool> disabled;
+    in property <string> accessible-name: "Scroll area";
+    in property <length> content-width: content.preferred-width;
+    in property <length> content-height: content.preferred-height;
+    out property <length> offset-x: -view.content-x;
+    out property <length> offset-y: -view.content-y;
+    callback scrolled(length, length);
+    private property <bool> vertical: direction != ScrollDirection.horizontal;
+    private property <bool> horizontal: direction != ScrollDirection.vertical;
+    private property <bool> bars: scrollbar-visibility != ScrollbarVisibility.hidden;
+    private property <bool> reserved: bars && scrollbar-placement == ScrollbarPlacement.reserved;
+    private property <length> range-x: view.content-width - view.width;
+    private property <length> range-y: view.content-height - view.height;
+    private property <bool> always: scrollbar-visibility == ScrollbarVisibility.always;
+    changed range-x => { view.content-x = clamp(view.content-x, -range-x, 0px); }
+    changed range-y => { view.content-y = clamp(view.content-y, -range-y, 0px); }
+    changed offset-x => { root.scrolled(offset-x, offset-y); }
+    changed offset-y => { root.scrolled(offset-x, offset-y); }
+    clip: true;
+    public function scroll-to(x: length, y: length) {
+        if !disabled { view.scroll-to({ x: x, y: y }, scroll-behavior); }
+    }
+    view := Flickable {
+        x: 0px;
+        y: 0px;
+        width: max(0px, root.width - (root.reserved && root.vertical ? 24px : 0px));
+        height: max(0px, root.height - (root.reserved && root.horizontal ? 24px : 0px));
+        content-width: root.horizontal ? max(self.width, root.content-width) : self.width;
+        content-height: root.vertical ? max(self.height, root.content-height) : self.height;
+        interactive: !root.disabled;
+        mouse-drag-pan-enabled: false;
+        content := Rectangle {
+            x: 0px;
+            y: 0px;
+            width: view.content-width;
+            height: view.content-height;
+            @children
+        }
+    }
+    vbar := Scrollbar {
+        visible: root.bars && root.vertical && (root.always || root.range-y > 0px);
+        x: root.width - self.width;
+        y: 4px;
+        height: max(0px, root.height - 8px - (hbar.visible ? 24px : 0px));
+        position: root.range-y > 0px ? root.offset-y / root.range-y : 0;
+        viewport-fraction: view.content-height > 0px ? view.height / view.content-height : 1;
+        disabled: root.disabled;
+        interactive: root.interactive;
+        track-visibility: root.track-visibility;
+        accessible-name: root.accessible-name + " vertical";
+        position-changed(value) => {
+            view.scroll-to({ x: root.offset-x, y: value * root.range-y }, self.dragging ? ScrollBehavior.instant : root.scroll-behavior);
+        }
+    }
+    hbar := Scrollbar {
+        visible: root.bars && root.horizontal && (root.always || root.range-x > 0px);
+        orientation: Orientation.horizontal;
+        x: 4px;
+        y: root.height - self.height;
+        width: max(0px, root.width - 8px - (vbar.visible ? 24px : 0px));
+        position: root.range-x > 0px ? root.offset-x / root.range-x : 0;
+        viewport-fraction: view.content-width > 0px ? view.width / view.content-width : 1;
+        disabled: root.disabled;
+        interactive: root.interactive;
+        track-visibility: root.track-visibility;
+        accessible-name: root.accessible-name + " horizontal";
+        position-changed(value) => {
+            view.scroll-to({ x: value * root.range-x, y: root.offset-y }, self.dragging ? ScrollBehavior.instant : root.scroll-behavior);
+        }
+    }
+}

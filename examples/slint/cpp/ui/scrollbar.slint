@@ -1,0 +1,120 @@
+import { Theme } from "theme.slint";
+
+// A controlled range. Position is a fraction of the available travel, not of the document.
+export component Scrollbar inherits FocusScope {
+    in property <Orientation> orientation: Orientation.vertical;
+    in property <float> position: 0;
+    in property <float> viewport-fraction: 0.25;
+    in property <bool> track-visibility: true;
+    in property <bool> interactive: true;
+    in property <bool> disabled;
+    in property <string> accessible-name: "Scroll";
+    callback position-changed(float);
+    callback wheel(length) -> bool;
+    out property <bool> dragging;
+    private property <bool> vertical: orientation == Orientation.vertical;
+    private property <float> fraction: clamp(viewport-fraction, 0, 1);
+    private property <length> extent: vertical ? self.height : self.width;
+    private property <length> size: min(extent, max(32px, extent * fraction));
+    private property <length> travel: extent - size;
+    private property <length> offset: travel * clamp(position, 0, 1);
+    private property <float> page: fraction / max(0.00001, 1 - fraction);
+    private property <bool> active: self.enabled && (pointer.has-hover || dragging || self.has-focus);
+    private property <length> thickness: active ? 10px : 6px;
+    animate thickness { duration: 102ms; easing: spring(0); }
+    width: vertical ? 24px : 240px;
+    height: vertical ? 240px : 24px;
+    enabled: interactive && !disabled && travel > 0px;
+    changed enabled => { if !self.enabled { self.dragging = false; } }
+    changed orientation => { self.dragging = false; }
+    focus-on-click: false;
+    accessible-role: slider;
+    accessible-label: accessible-name;
+    accessible-enabled: self.enabled;
+    accessible-value: clamp(position, 0, 1);
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 1;
+    accessible-value-step: 0.05;
+    accessible-action-set-value(v) => { if v.is-float() { self.request(v.to-float()); } }
+    accessible-action-increment => { self.request(self.position + 0.05); }
+    accessible-action-decrement => { self.request(self.position - 0.05); }
+
+    function request(value: float) {
+        let next = clamp(value, 0, 1);
+        if self.enabled && next != position { position-changed(next); }
+    }
+    key-pressed(event) => {
+        if event.text == Key.Home { root.request(0); }
+        else if event.text == Key.End { root.request(1); }
+        else if event.text == Key.PageUp { root.request(position - page); }
+        else if event.text == Key.PageDown { root.request(position + page); }
+        else if event.text == (vertical ? Key.DownArrow : Key.RightArrow) { root.request(position + 0.05); }
+        else if event.text == (vertical ? Key.UpArrow : Key.LeftArrow) { root.request(position - 0.05); }
+        else { return reject; }
+        return accept;
+    }
+    Rectangle {
+        visible: root.track-visibility;
+        width: root.vertical ? 4px : root.width;
+        height: root.vertical ? root.height : 4px;
+        border-radius: 2px;
+        background: Theme.on-surface;
+        opacity: root.active ? 0.16 : 0.08;
+        animate opacity { duration: 102ms; easing: spring(0); }
+    }
+    Rectangle {
+        width: root.vertical ? root.thickness : root.size;
+        height: root.vertical ? root.size : root.thickness;
+        x: root.vertical ? (parent.width - self.width) / 2 : root.offset;
+        y: root.vertical ? root.offset : (parent.height - self.height) / 2;
+        border-radius: root.thickness / 2;
+        background: root.disabled ? Theme.on-surface : root.active ? Theme.primary : Theme.on-surface-variant;
+        opacity: root.disabled || root.fraction >= 1 ? 0.38 : root.dragging || root.has-focus ? 1 : root.active ? 0.84 : 0.56;
+        animate background, opacity { duration: 102ms; easing: spring(0); }
+    }
+    pointer := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: MouseCursor.pointer;
+        private property <length> grab;
+        private property <length> point: root.vertical ? self.mouse-y : self.mouse-x;
+        scroll-event(event) => {
+            if root.wheel(root.vertical ? event.delta-y : event.delta-x) { return accept; }
+            return reject;
+        }
+        pointer-event(event) => {
+            if event.kind == down && event.button == left && root.enabled {
+                if self.point >= root.offset && self.point <= root.offset + root.size {
+                    self.grab = self.point - root.offset;
+                    root.dragging = true;
+                } else {
+                    root.request(root.position + (self.point < root.offset ? -root.page : root.page));
+                }
+            } else if event.kind == up || event.kind == cancel {
+                root.dragging = false;
+            }
+        }
+        moved => {
+            if root.dragging && root.travel > 0px {
+                root.request((self.point - self.grab) / root.travel);
+            }
+        }
+    }
+}
+
+// Popup lists keep keyboard focus on the editor or the active menu row.
+export component PopupScrollbar inherits Scrollbar {
+    in property <length> content-height;
+    in-out property <length> content-y;
+    private property <length> range: max(0px, content-height - self.height);
+    visible: range > 0px;
+    focus-on-tab-navigation: false;
+    track-visibility: false;
+    viewport-fraction: content-height > 0px ? self.height / content-height : 1;
+    position: range > 0px ? -content-y / range : 0;
+    position-changed(value) => { root.content-y = -value * root.range; }
+    changed range => { root.content-y = clamp(root.content-y, -root.range, 0px); }
+    wheel(delta) => {
+        root.content-y = clamp(root.content-y + delta, -root.range, 0px);
+        return true;
+    }
+}

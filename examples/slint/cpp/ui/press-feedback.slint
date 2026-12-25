@@ -1,0 +1,46 @@
+import { Theme } from "theme.slint";
+
+export component PressFeedback inherits Rectangle {
+    in property <color> ink: Theme.on-surface;
+    in property <float> pressed-opacity: 0.12;
+    in property <bool> hovered;
+    in property <bool> pressed;
+    in property <bool> disabled;
+    private property <float> wave: 1;
+    private property <bool> playing;
+    private property <length> origin-x;
+    private property <length> origin-y;
+
+    public function ripple(px: length, py: length) {
+        if !disabled {
+            origin-x = px;
+            origin-y = py;
+            playing = false;
+            wave = 0;
+            playing = true;
+            wave = 1;
+        }
+    }
+    animate wave { duration: 320ms; easing: ease-out; enabled: playing && !disabled; }
+    Rectangle {
+        border-radius: parent.border-radius;
+        background: root.ink;
+        opacity: root.disabled ? 0 : root.pressed ? root.pressed-opacity : root.hovered ? 0.08 : 0;
+        animate opacity { duration: 102ms; easing: spring(0); enabled: !root.disabled; }
+    }
+    // Slint generates rounded clipping only when the clipping rectangle
+    // itself binds the radius. The caller sets the root radius.
+    Rectangle {
+        border-radius: root.border-radius;
+        clip: true;
+        Rectangle {
+            width: max(2.4 * parent.width, 2.84 * parent.height) * root.wave;
+            height: self.width;
+            x: root.origin-x - self.width / 2;
+            y: root.origin-y - self.height / 2;
+            border-radius: self.width / 2;
+            background: root.ink;
+            opacity: root.disabled ? 0 : min(0.14, (1 - root.wave) * 0.6);
+        }
+    }
+}

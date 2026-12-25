@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{# Use site-relative paths so Zensical's url filter handles the deployment prefix. #}
+{% set en, zh = config.extra.alternate %}
+{% set prefix = zh.link[1:] %}
+{% set path = page.url | default("", true) %}
+{% set chinese = path[:prefix|length] == prefix %}
+{% set chapter = path[prefix|length:] if chinese else path %}
+{% set locale = zh if chinese else en %}
+
+{# The native language selector and the head's hreflang links share this list. #}
+{% set alternates = [
+  dict(en, link=chapter or "./"),
+  dict(zh, link=prefix ~ chapter)
+] %}
+{% set config = dict(config,
+  theme=dict(config.theme, language=locale.lang),
+  extra=dict(config.extra, alternate=alternates, homepage=locale.link[1:] or "./")
+) %}
+{% set nav = dict(nav, items=nav.items[1 if chinese else 0].children) %}

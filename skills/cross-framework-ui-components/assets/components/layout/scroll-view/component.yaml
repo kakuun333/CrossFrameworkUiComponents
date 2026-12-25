@@ -1,0 +1,89 @@
+schema_version: "1.3.0"  # Portable component DSL.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Follow the host palette.
+theme: "@/styles/themes/light.yaml"  # Default appearance.
+component:  # Library identity.
+  name: ScrollView  # Public name.
+  version: "1.0.0"  # Initial contract.
+  category: layout  # Scrolling and containment.
+  description: A clipped content slot with synchronized draggable scrollbars.  # Library search.
+  tags: [scroll, viewport, thumb, track, scrollbar]  # Discovery.
+tokens:  # The embedded scrollbars use their own theme tokens.
+  primary: { type: color, value: $color_primary, description: Keyboard focus indicator on the viewport. }  # No change on pointer input.
+properties:  # Size the viewport in the parent layout.
+  direction: { type: enum, enum_values: [vertical, horizontal, both], default: vertical, required: false, description: Axes on which the content may scroll. }  # Preserve the other axis.
+  scrollbar_visibility: { type: enum, enum_values: [always, auto, hidden], default: always, required: false, description: Show each enabled axis always or only on overflow or never. }  # Does not disable scrolling.
+  scrollbar_placement: { type: enum, enum_values: [overlay, reserved], default: overlay, required: false, description: Overlay the content or reserve a stable gutter. }  # Avoid reflow on hover.
+  scroll_behavior: { type: enum, enum_values: [smooth, instant], default: smooth, required: false, description: Motion for page and key requests. }  # Never ease dragging.
+  overscroll: { type: enum, enum_values: [auto, contain, none], default: auto, required: false, description: Boundary behavior on platforms with scroll chaining controls. }  # Native scrolling otherwise.
+  track_visibility: { type: boolean, required: false, default: true, description: Paint the track behind the thumb. }  # Independent of visibility.
+  interactive: { type: boolean, required: false, default: true, description: Allow thumb dragging and track paging. }  # Passive indicators still follow the viewport.
+  disabled: { type: boolean, default: false, required: false, description: Lock user scrolling and dim the indicators. }  # Preserve the offset.
+  accessible_name: { type: string, default: Scroll area, required: false, description: Name for the viewport and its ranges. }  # Localizable.
+slots:  # The host supplies arbitrary children.
+  content: { description: Scrollable content in declaration order., min_children: 0, max_children: null }  # Measured after layout.
+state: {}  # Native viewport owns the pixel offsets.
+events:  # Observe actual viewport changes only.
+  scrolled:  # Logical pixels from the top left.
+    description: Report the current content offsets.  # Both axes.
+    payload:  # Positive towards the end.
+      x: { type: number, required: true, description: Horizontal offset. }  # Pixels.
+      y: { type: number, required: true, description: Vertical offset. }  # Pixels.
+structure:  # Overlay the scrollbars at the viewport edges.
+  id: frame  # Size from the host.
+  kind: container  # One viewport.
+  layout: { mode: overlay, width: fill, height: fill, overflow: clip }  # Clip descendants.
+  children:  # Inset each track by 4px at both ends and exclude the 24px shared corner.
+    - id: viewport  # Keep scroll input native.
+      kind: container  # Mouse wheel, touch, keyboard and focus reveal.
+      layout: { mode: column, width: fill, height: fill, overflow: scroll }  # Hide system rails when custom bars are mounted.
+      children:  # Measure the content for both bars.
+        - { id: body, kind: slot, slot: content }  # Fill the non-scrolling axis.
+    - id: vertical_bar  # Map position to offset divided by scrollable extent.
+      kind: component  # Keep control input outside the viewport.
+      component: Scrollbar  # Bind length and viewport_fraction after measuring.
+      visible: { op: and, args: [{ op: ne, args: [{ ref: properties.direction }, horizontal] }, { op: ne, args: [{ ref: properties.scrollbar_visibility }, hidden] }] }  # Also suppress fitting ranges in auto mode.
+      layout: { position: absolute, anchor_x: end }  # Align to the edge.
+      component_properties:  # Share the view policy.
+        orientation: vertical  # Axis.
+        accessible_name: { ref: properties.accessible_name }  # Include the axis on the platform.
+        track_visibility: { ref: properties.track_visibility }  # Track.
+        interactive: { ref: properties.interactive }  # Direct manipulation.
+        disabled: { ref: properties.disabled }  # Full lock.
+    - id: horizontal_bar  # Map position to offset divided by scrollable extent.
+      kind: component  # Keep control input outside the viewport.
+      component: Scrollbar  # Bind length and viewport_fraction after measuring.
+      visible: { op: and, args: [{ op: ne, args: [{ ref: properties.direction }, vertical] }, { op: ne, args: [{ ref: properties.scrollbar_visibility }, hidden] }] }  # Also suppress fitting ranges in auto mode.
+      layout: { position: absolute, anchor_y: end }  # Align to the edge.
+      component_properties:  # Share the view policy.
+        orientation: horizontal  # Axis.
+        accessible_name: { ref: properties.accessible_name }  # Include the axis on the platform.
+        track_visibility: { ref: properties.track_visibility }  # Track.
+        interactive: { ref: properties.interactive }  # Direct manipulation.
+        disabled: { ref: properties.disabled }  # Full lock.
+variants: []  # The native layout measures overflow after reserving gutters.
+behavior:  # Each position_changed request moves only the corresponding axis.
+  state_management: uncontrolled  # The native viewport owns scrolling.
+  interactions:  # Report settled or intermediate offsets on change.
+    - name: observe  # Wheel, touch, focus, keys and scrollbar requests.
+      description: Emit measured offsets after scrolling.  # One payload per update.
+      trigger: { type: scroll, target: viewport }  # Normalize to actual offsets.
+      actions: [{ type: emit_event, event: scrolled, payload: { x: { ref: event.x }, y: { ref: event.y } } }]  # No synthetic movement.
+animations: []  # Native smooth scrolling for page requests unless reduced motion is active.
+responsive: []  # Recalculate position and extent on resize.
+accessibility: { role: group, name: { ref: properties.accessible_name }, focusable: false }  # Link the controls to the viewport.
+acceptance:  # Verify axis gating and reporting.
+  behavior:  # Controlled thumb movement drives native scrolling.
+    - name: observe_y  # Vertical content.
+      description: Report the applied offset.  # Native pixels.
+      given: {}  # Default.
+      when: [{ trigger: { type: scroll, target: viewport }, data: { x: 0, y: 60 } }]  # Scroll down.
+      expect: [{ type: event, event: scrolled, count: 1, payload: { x: 0, y: 60 } }]  # No horizontal movement.
+  visual:  # Both enabled axes.
+    - name: both_axes  # No overlap in the corner.
+      description: Expose two perpendicular scrollbars.  # Explicit both mode.
+      viewport: { width: 320, height: 240 }  # Fixture.
+      given: { properties.direction: both }  # Force both rails.
+      expect:  # Both visible.
+        - { target: vertical_bar, path: visible, equals: true }  # Right edge.
+        - { target: horizontal_bar, path: visible, equals: true }  # Bottom edge.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Rounding.

@@ -1,0 +1,5 @@
+version: "1.0"
+components: ui/components
+styles: ui/styles
+icons: ui/icons
+themes: ui/themes

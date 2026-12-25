@@ -1,0 +1,334 @@
+import { PressFeedback } from "press-feedback.slint";
+import { PopupScrollbar } from "scrollbar.slint";
+import { Theme } from "theme.slint";
+import { Divider } from "divider.slint";
+import { ActivationArea } from "activation-area.slint";
+
+export struct VerticalMenuItem {
+    id: string,
+    label: string,
+    icon: image,
+    disabled: bool,
+    divider-before: bool,
+}
+
+global MenuDefaults {
+    out property <[VerticalMenuItem]> items: [
+        { id: "save", label: "Save changes", icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/check.svg"), disabled: false, divider-before: false },
+        { id: "copy", label: "Save a copy", icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/restore.svg"), disabled: true, divider-before: false },
+        { id: "reset", label: "Reset settings", icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/settings.svg"), disabled: false, divider-before: true },
+    ];
+}
+
+export component VerticalMenu inherits FocusScope {
+    in property <[VerticalMenuItem]> items: MenuDefaults.items;
+    in property <string> accessible-name: "Project actions";
+    in property <bool> open: true;
+    in property <bool> selection-mode;
+    in property <string> selected-id;
+    in property <int> active-index: -1;
+    in property <string> empty-text;
+    focus-on-click: !selection-mode;
+    callback item-activated(string);
+    callback dismissed();
+    private property <int> current;
+    private property <string> held-key;
+    out property <bool> pointer-focus;
+    // Slint spring periods are 2π / sqrt(stiffness), with bounce = 1 - damping ratio.
+    private property <float> spatial: open ? 1 : 0;
+    private property <float> fade: open ? 1 : 0;
+    animate spatial { duration: 222ms; easing: spring(0.4); }
+    animate fade { duration: 102ms; easing: spring(0); }
+    // Keep layout stable. Slint skips the transform on software, leaving the fade.
+    in property <length> pivot-x: self.width / 2;
+    in property <length> pivot-y: self.height / 2;
+    private property <length> row-height: 48px;
+    transform-origin: { x: pivot-x, y: pivot-y };
+    transform-scale: 0.8 + 0.2 * spatial;
+    opacity: clamp(fade, 0, 1);
+    visible: open || fade > 0 || spatial != 0;
+    enabled: open;
+    accessible-enabled: open;
+    focus-on-tab-navigation: false;
+
+    width: 208px;
+    height: min(304px, 16px + items.length * row-height);
+    accessible-role: AccessibleRole.list;
+    accessible-label: accessible-name;
+    private property <int> highlighted: selection-mode ? active-index : current;
+    accessible-value: highlighted >= 0 && highlighted < items.length ? items[highlighted].label : "";
+    changed active-index => { if self.selection-mode { root.reveal-current(); } }
+    changed open => { if self.open && self.selection-mode { root.reveal-current(); } }
+
+    public function begin(last: bool) {
+        pointer-focus = false;
+        held-key = "";
+        current = last ? items.length - 1 : 0;
+        list.content-y = last ? list.height - list.content-height : 0px;
+        self.focus();
+    }
+    public function begin-from-pointer() {
+        root.begin(false);
+        pointer-focus = true;
+    }
+    function reveal-current() {
+        let top = max(0, highlighted) * row-height;
+        list.content-y = min(-top, max(list.content-y, list.height - top - row-height));
+    }
+    function invoke(index: int) {
+        if open && index >= 0 && index < items.length && !items[index].disabled {
+            root.item-activated(items[index].id);
+        }
+    }
+
+    key-pressed(event) => {
+        pointer-focus = false;
+        if event.text == Key.Escape {
+            root.dismissed();
+            return accept;
+        }
+        if event.text == Key.Tab {
+            root.dismissed();
+            return reject;
+        }
+        if items.length == 0 { return reject; }
+        if event.text == Key.DownArrow {
+            current = current + 1 >= items.length ? 0 : current + 1;
+        } else if event.text == Key.UpArrow {
+            current = current <= 0 ? items.length - 1 : current - 1;
+        } else if event.text == Key.Home {
+            current = 0;
+        } else if event.text == Key.End {
+            current = items.length - 1;
+        } else if event.text == Key.Return || event.text == Key.Space {
+            if held-key == "" { held-key = event.text; }
+            return accept;
+        } else {
+            return reject;
+        }
+        held-key = "";
+        root.reveal-current();
+        return accept;
+    }
+    key-released(event) => {
+        if held-key != "" && held-key == event.text {
+            held-key = "";
+            root.invoke(current);
+            return accept;
+        }
+        return reject;
+    }
+
+    Rectangle {
+        background: root.selection-mode ? Theme.surface-container-low : Theme.surface-container;
+        border-radius: root.selection-mode ? 16px : 4px;
+        drop-shadow-color: #00000033;
+        drop-shadow-offset-y: 2px;
+        drop-shadow-blur: 6px;
+        // Padding and unavailable rows are still inside the menu.
+        TouchArea {
+            enabled: root.open;
+            pointer-event(event) => {
+                if event.kind == down { root.pointer-focus = true; }
+            }
+        }
+    }
+    if root.items.length == 0 && root.selection-mode: Text {
+        x: 16px;
+        width: parent.width - 32px;
+        text: root.empty-text;
+        color: Theme.on-surface-variant;
+        overflow: elide;
+    }
+    list := Flickable {
+        y: 8px;
+        height: root.height - 16px;
+        width: root.width;
+        content-width: self.width;
+        content-height: root.items.length * root.row-height;
+        interactive: root.open;
+
+        for item[index] in root.items: Rectangle {
+            y: index * root.row-height;
+            x: root.selection-mode ? 4px : 0px;
+            width: list.width - self.x * 2;
+            height: root.row-height;
+            accessible-role: list-item;
+            accessible-label: item.label;
+            accessible-enabled: root.open && !item.disabled;
+            accessible-action-default => { root.invoke(index); }
+            private property <bool> selected: root.selection-mode && root.selected-id == item.id;
+            private property <bool> keyboard-focus: root.open && root.highlighted == index
+                && (root.selection-mode || (root.has-focus && !root.pointer-focus));
+            border-radius: root.selection-mode ? 12px : 0px;
+            background: self.selected ? Theme.primary-container :
+                self.keyboard-focus ? Theme.primary.with-alpha(0.1) : transparent;
+
+            if item.divider-before && index > 0: Divider {
+                y: 0px;
+            }
+            feedback := PressFeedback {
+                border-radius: parent.border-radius;
+                disabled: item.disabled;
+                hovered: pointer.has-hover && !parent.keyboard-focus;
+                private property <bool> keyboard-press: root.current == index && root.held-key != "";
+                pressed: pointer.pressed || keyboard-press;
+                changed keyboard-press => {
+                    if self.keyboard-press { self.ripple(self.width / 2, self.height / 2); }
+                }
+            }
+            if self.selected || item.icon.width > 0: Image {
+                x: 12px;
+                width: 24px;
+                height: self.width;
+                source: parent.selected ? @image-url("../../../../skills/cross-framework-ui-components/assets/icons/check.svg") : item.icon;
+                colorize: parent.selected ? Theme.on-primary-container : item.disabled ? Theme.on-surface : Theme.on-surface-variant;
+                opacity: item.disabled ? 0.38 : 1;
+                accessible-role: none;
+            }
+            Text {
+                x: parent.selected || item.icon.width > 0 ? 48px : 12px;
+                width: max(0px, parent.width - self.x - (bar.visible ? 28px : 12px));
+                text: item.label;
+                color: parent.selected ? Theme.on-primary-container : Theme.on-surface;
+                font-size: 16px;
+                vertical-alignment: center;
+                overflow: elide;
+                opacity: item.disabled ? 0.38 : 1;
+                accessible-role: none;
+            }
+            pointer := TouchArea {
+                enabled: root.open && !item.disabled;
+                mouse-cursor: MouseCursor.pointer;
+                pointer-event(event) => {
+                    if event.kind == down && event.button == left {
+                        root.pointer-focus = true;
+                        feedback.ripple(self.mouse-x, self.mouse-y);
+                    }
+                }
+                clicked => { root.invoke(index); }
+            }
+        }
+    }
+    bar := PopupScrollbar {
+        x: root.width - self.width;
+        y: list.y;
+        height: list.height;
+        content-height: list.content-height;
+        content-y <=> list.content-y;
+        interactive: root.open;
+        accessible-name: root.accessible-name;
+    }
+}
+
+export component MenuAnchor inherits FocusScope {
+    in property <[VerticalMenuItem]> items: MenuDefaults.items;
+    in property <string> accessible-name: "Project actions";
+    callback item-activated(string);
+    // Place this button on the window's overlay layer, outside any clipped cards.
+    in property <length> window-width;
+    in property <length> window-height;
+    out property <bool> open;
+
+    in property <bool> disabled;
+    out property <bool> pressed: trigger.pressed || trigger.keyboard-pressed;
+    out property <bool> hovered: trigger.hovered;
+    out property <bool> keyboard-focus: trigger.keyboard-focus;
+    callback press-started(length, length);
+    changed disabled => { if self.disabled { root.open = false; } }
+    changed items => { if self.items.length == 0 { root.open = false; } }
+    focus-on-tab-navigation: false;
+    focus-on-click: false;
+    forward-focus: trigger;
+    accessible-role: button;
+    accessible-label: accessible-name;
+    accessible-enabled: trigger.enabled;
+    accessible-expandable: true;
+    accessible-expanded: open;
+    accessible-action-default => { root.show-menu(false, false); }
+
+    function show-menu(last: bool, from-pointer: bool) {
+        if trigger.enabled && !open {
+            open = true;
+            if from-pointer { menu.begin-from-pointer(); }
+            else { menu.begin(last); }
+        }
+    }
+    function close-menu(from-pointer: bool) {
+        open = false;
+        if from-pointer { trigger.focus-from-pointer(); }
+        else { trigger.focus(); }
+    }
+
+    key-pressed(event) => {
+        if event.text == Key.DownArrow || event.text == Key.UpArrow {
+            root.show-menu(event.text == Key.UpArrow, false);
+            return accept;
+        }
+        return reject;
+    }
+    // An inline overlay keeps outside dismissal and Escape on the same exit path.
+    TouchArea {
+        enabled: root.open;
+        x: -root.absolute-position.x;
+        y: -root.absolute-position.y;
+        width: root.window-width;
+        height: root.window-height;
+        pointer-event(event) => {
+            if event.kind == down { root.close-menu(true); }
+        }
+    }
+    @children
+    trigger := ActivationArea {
+        enabled: !root.disabled && root.items.length > 0;
+        press-started(px, py) => { root.press-started(px, py); }
+        activated => {
+            if root.open { root.close-menu(!trigger.keyboard-focus); }
+            else { root.show-menu(false, !trigger.keyboard-focus); }
+        }
+    }
+    menu := VerticalMenu {
+        items: root.items;
+        accessible-name: root.accessible-name;
+        open: root.open;
+        private property <length> above: root.absolute-position.y - 12px;
+        private property <length> below: root.window-height - root.absolute-position.y - root.height - 12px;
+        private property <length> desired: min(304px, 16px + root.items.length * 48px);
+        private property <bool> upwards: below < desired && above > below;
+        width: min(208px, max(24px, root.window-width - 16px));
+        height: min(desired, max(16px, above, below));
+        x: max(8px - root.absolute-position.x,
+            min(root.width, root.window-width - root.absolute-position.x - 8px) - self.width);
+        y: upwards ? -self.height - 4px : root.height + 4px;
+        pivot-x: (clamp(-self.x, 0px, self.width) + clamp(root.width - self.x, 0px, self.width)) / 2;
+        pivot-y: upwards ? self.height : 0px;
+        dismissed => { root.close-menu(false); }
+        item-activated(id) => {
+            root.close-menu(menu.pointer-focus);
+            root.item-activated(id);
+        }
+    }
+}
+
+export component VerticalMenuButton inherits MenuAnchor {
+    width: 40px;
+    height: 40px;
+    press-started(px, py) => { feedback.ripple(px, py); }
+    Rectangle {
+        border-radius: 20px;
+        background: root.keyboard-focus ? Theme.primary.with-alpha(0.1) : transparent;
+        feedback := PressFeedback {
+            border-radius: 20px;
+            disabled: root.disabled || root.items.length == 0;
+            hovered: root.hovered && !root.keyboard-focus;
+            pressed: root.pressed;
+        }
+        Image {
+            width: 24px;
+            height: 24px;
+            source: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/options-vertical.svg");
+            colorize: Theme.on-surface-variant;
+            accessible-role: none;
+        }
+    }
+}

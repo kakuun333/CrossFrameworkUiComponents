@@ -1,0 +1,322 @@
+import { PressFeedback } from "press-feedback.slint";
+import { PopupScrollbar } from "scrollbar.slint";
+import { Theme } from "theme.slint";
+import { ActivationArea } from "activation-area.slint";
+
+export enum SearchVariant { bar, app-bar }
+
+export global SearchFilter {
+    pure callback matches([string], string) -> [string];
+}
+
+component SearchAction inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    callback activated();
+    width: 48px;
+    height: 48px;
+    border-radius: 24px;
+    in property <bool> available: true;
+    visible: available || self.opacity > 0;
+    opacity: available ? 1 : 0;
+    animate opacity { duration: 100ms; easing: ease-out; }
+    border-width: 2px;
+    border-color: Theme.primary.with-alpha(input.keyboard-focus ? 1 : 0);
+    animate border-color { duration: 102ms; easing: spring(0); }
+    feedback := PressFeedback {
+        border-radius: 24px;
+        hovered: input.hovered;
+        pressed: input.pressed;
+    }
+    accessible-role: button;
+    accessible-label: label;
+    accessible-enabled: available;
+    accessible-action-default => { if available { root.activated(); } }
+    forward-focus: input;
+    Image {
+        width: 24px;
+        height: 24px;
+        source: root.icon;
+        colorize: Theme.on-surface-variant;
+        accessible-role: none;
+    }
+    input := ActivationArea {
+        enabled: root.available;
+        press-started(px, py) => { feedback.ripple(px, py); }
+        activated => { root.activated(); }
+    }
+}
+
+export component Search inherits Rectangle {
+    in property <SearchVariant> variant: bar;
+    in property <string> query;
+    in property <string> placeholder: "Search settings";
+    in property <[string]> suggestions: ["Profile name", "Email", "Notifications", "Audio mode", "Volume", "Balance", "Range"];
+    in property <bool> show-leading-icon: true;
+    in property <image> trailing-icon;
+    in property <string> trailing-label: "Search options";
+    in property <string> empty-text: "No results";
+    callback query-changed(string);
+    callback submitted(string);
+    callback trailing-activated();
+    out property <[string]> results: query == "" ? suggestions : SearchFilter.matches(suggestions, query);
+    out property <bool> expanded: editor.has-focus && !dismissed;
+    in property <bool> show-scrim;
+    in property <length> window-width: self.width;
+    in property <length> window-height: self.height;
+    // Natural spring periods for stiffness 380 (default) and 800 (fast).
+    private property <float> slide: expanded ? 1 : 0;
+    private property <float> fade: expanded ? 1 : 0;
+    animate slide {
+        duration: root.expanded ? 322ms : 222ms;
+        easing: root.expanded ? spring(0.2) : spring(0.4);
+    }
+    animate fade {
+        duration: 100ms;
+        delay: root.expanded ? 50ms : 0ms;
+        easing: root.expanded ? cubic-bezier(0.3, 0, 1, 1) : cubic-bezier(0, 0, 0, 1);
+    }
+    private property <bool> dismissed;
+    private property <int> current: -1;
+    private property <bool> has-action: trailing-icon.width > 0;
+    private property <bool> global-bar: variant == SearchVariant.app-bar;
+    private property <image> magnifier: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/search.svg");
+
+    height: 56px;
+    preferred-width: 360px;
+    forward-focus: editor;
+
+    function reset-list() {
+        current = -1;
+        rows.content-y = 0px;
+    }
+    function reveal() {
+        dismissed = false;
+        editor.focus();
+    }
+    function submit(value: string) {
+        if value != "" {
+            dismissed = true;
+            editor.clear-focus();
+            root.reset-list();
+            root.submitted(value);
+        }
+    }
+    function move(step: int) {
+        dismissed = false;
+        if results.length > 0 {
+            current = current < 0 ? (step > 0 ? 0 : results.length - 1)
+                : mod(current + step + results.length, results.length);
+            let top = current * 48px;
+            rows.content-y = min(-top, max(rows.content-y, rows.height - top - 48px));
+        }
+    }
+    init => { editor.text = query; }
+    changed query => {
+        if editor.text != query { editor.text = query; }
+        root.reset-list();
+    }
+    changed suggestions => { root.reset-list(); }
+
+    if root.show-scrim: Rectangle {
+        x: -root.absolute-position.x;
+        y: -root.absolute-position.y;
+        width: root.window-width;
+        height: root.window-height;
+        background: #000;
+        opacity: 0.32 * clamp(root.slide, 0, 1);
+        visible: root.expanded || root.slide > 0;
+        TouchArea {
+            enabled: root.expanded;
+            clicked => { editor.clear-focus(); }
+        }
+    }
+    field := Rectangle {
+        x: 0px;
+        width: root.width - (root.global-bar && root.has-action ? 56px : 0px);
+        height: 56px;
+        border-radius: 28px;
+        background: Theme.surface-container-high;
+        border-width: 2px;
+        border-color: Theme.primary.with-alpha(editor.has-focus ? 1 : 0);
+        animate border-color { duration: 102ms; easing: spring(0); }
+        if root.show-leading-icon: Image {
+            x: 16px;
+            width: 24px;
+            height: 24px;
+            source: root.magnifier;
+            colorize: Theme.on-surface;
+            accessible-role: none;
+        }
+        TouchArea {
+            mouse-cursor: text;
+            clicked => { root.reveal(); }
+            Rectangle {
+                x: root.show-leading-icon ? 56px : 24px;
+                width: max(1px, parent.width - self.x - 16px - (root.query == "" ? 0px : 48px)
+                    - (root.has-action && !root.global-bar ? 56px : 0px));
+                height: 48px;
+                clip: true;
+                if root.query == "" && editor.preedit-text == "": Text {
+                    text: root.placeholder;
+                    color: Theme.on-surface-variant;
+                    font-size: 16px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    accessible-role: none;
+                }
+                editor := TextInput {
+                    private property <length> scroll;
+                    x: clamp(-self.scroll, parent.width - self.width - self.text-cursor-width, 0px);
+                    width: max(parent.width - self.text-cursor-width, self.preferred-width);
+                    height: parent.height;
+                    font-size: 16px;
+                    vertical-alignment: center;
+                    color: Theme.on-surface;
+                    accessible-label: root.placeholder;
+                    accessible-placeholder-text: root.placeholder;
+                    accessible-description: root.current >= 0 ? root.results[root.current] : "";
+                    cursor-position-changed(pos) => {
+                        // TextInput consumes clicks even when it already owns focus.
+                        if self.has-focus { root.dismissed = false; }
+                        self.scroll = clamp(self.scroll, pos.x + self.text-cursor-width - parent.width, pos.x);
+                    }
+                    changed has-focus => {
+                        root.dismissed = false;
+                        root.reset-list();
+                    }
+                    edited => {
+                        root.dismissed = false;
+                        root.query-changed(self.text);
+                        if self.text != root.query { self.text = root.query; }
+                    }
+                    key-pressed(event) => {
+                        if self.preedit-text != "" { return reject; }
+                        if event.text == Key.Escape {
+                            root.dismissed = true;
+                            root.reset-list();
+                            return accept;
+                        }
+                        if event.text == Key.UpArrow || event.text == Key.DownArrow {
+                            root.move(event.text == Key.DownArrow ? 1 : -1);
+                            return accept;
+                        }
+                        return reject;
+                    }
+                    accepted => {
+                        root.submit(root.current >= 0 ? root.results[root.current] : root.query);
+                    }
+                }
+            }
+        }
+        SearchAction {
+            available: root.query != "";
+            x: parent.width - 52px - (root.has-action && !root.global-bar ? 56px : 0px);
+            icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/close.svg");
+            label: "Clear search";
+            activated => {
+                root.reveal();
+                root.query-changed("");
+            }
+        }
+    }
+    if root.has-action: SearchAction {
+        x: parent.width - (root.global-bar ? 48px : 52px);
+        icon: root.trailing-icon;
+        label: root.trailing-label;
+        activated => {
+            root.dismissed = true;
+            root.trailing-activated();
+        }
+    }
+    // Clip the moving rows below the editor without scaling their text.
+    Rectangle {
+        x: -8px;
+        y: 56px;
+        width: root.width + 16px;
+        height: rows.height + 32px;
+        clip: true;
+        visible: root.expanded || root.fade > 0;
+        Rectangle {
+            y: 4px - self.height * (1 - root.slide) / 2;
+            opacity: root.fade;
+            height: rows.height + 16px;
+            x: 8px;
+            width: root.width;
+            background: Theme.surface-container-high;
+            border-radius: 16px;
+            drop-shadow-color: #0003;
+            drop-shadow-blur: 6px;
+            drop-shadow-offset-y: 2px;
+            accessible-role: AccessibleRole.list;
+            accessible-enabled: root.expanded;
+            accessible-label: "Search suggestions";
+            if root.results.length == 0: Text {
+                x: 16px;
+                text: root.empty-text;
+                color: Theme.on-surface-variant;
+                vertical-alignment: center;
+                font-size: 16px;
+            }
+            rows := Flickable {
+                interactive: root.expanded;
+                y: 8px;
+                width: parent.width;
+                height: clamp(root.results.length, 1, 5) * 48px;
+                content-width: self.width;
+                content-height: max(1, root.results.length) * 48px;
+                for phrase[index] in root.results: Rectangle {
+                    y: index * 48px;
+                    width: root.width;
+                    height: 48px;
+                    background: Theme.secondary-container.with-alpha(root.current == index ? 1 : 0);
+                    animate background { duration: 102ms; easing: spring(0); }
+                    feedback := PressFeedback {
+                        hovered: hit.has-hover;
+                        pressed: hit.pressed;
+                    }
+                    accessible-role: list-item;
+                    accessible-label: phrase;
+                    accessible-action-default => { if root.expanded { root.submit(phrase); } }
+                    Image {
+                        x: 16px;
+                        width: 24px;
+                        height: 24px;
+                        source: root.magnifier;
+                        colorize: Theme.on-surface-variant;
+                        accessible-role: none;
+                    }
+                    Text {
+                        x: 56px;
+                        width: max(0px, root.width - self.x - (results-bar.visible ? 28px : 16px));
+                        text: phrase;
+                        font-size: 16px;
+                        color: root.current == index ? Theme.on-secondary-container : Theme.on-surface;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        accessible-role: none;
+                    }
+                    hit := TouchArea {
+                        enabled: root.expanded;
+                        pointer-event(event) => {
+                            if event.kind == down && event.button == left {
+                                feedback.ripple(self.mouse-x, self.mouse-y);
+                            }
+                        }
+                        mouse-cursor: pointer;
+                        clicked => { root.submit(phrase); }
+                    }
+                }
+            }
+            results-bar := PopupScrollbar {
+                x: parent.width - self.width;
+                y: rows.y;
+                height: rows.height;
+                content-height: rows.content-height;
+                content-y <=> rows.content-y;
+                interactive: root.expanded;
+                accessible-name: "Search suggestions";
+            }
+        }
+    }
+}

@@ -1,0 +1,67 @@
+export component ActivationArea inherits FocusScope {
+    callback activated();
+    callback press-started(length, length);
+    out property <bool> hovered: pointer.has-hover;
+    out property <bool> keyboard-focus: self.has-focus && !self.pointer-focus;
+    private property <bool> pointer-focus;
+    out property <bool> pressed: pointer.pressed && pointer.has-hover && !cancelled;
+    private property <bool> cancelled;
+    private property <string> held-key;
+    out property <bool> keyboard-pressed: held-key != "";
+
+    public function focus-from-pointer() {
+        if self.enabled {
+            self.pointer-focus = true;
+            self.focus();
+        }
+    }
+    changed has-focus => {
+        if (!self.has-focus) {
+            self.pointer-focus = false;
+            self.held-key = "";
+            self.cancelled = true;
+        }
+    }
+    changed enabled => {
+        if (!self.enabled) {
+            self.pointer-focus = false;
+            self.held-key = "";
+            self.cancelled = true;
+        }
+    }
+    key-pressed(event) => {
+        self.pointer-focus = false;
+        if (event.text == Key.Space || event.text == Key.Return) {
+            if (self.held-key == "") {
+                self.held-key = event.text;
+                self.press-started(self.width / 2, self.height / 2);
+            }
+            return accept;
+        }
+        return reject;
+    }
+    key-released(event) => {
+        if (self.held-key != "" && self.held-key == event.text) {
+            self.held-key = "";
+            if (self.enabled) { self.activated(); }
+            return accept;
+        }
+        return reject;
+    }
+    pointer := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: MouseCursor.pointer;
+        pointer-event(event) => {
+            if (event.kind == down && event.button == left) {
+                root.cancelled = !root.enabled;
+                root.focus-from-pointer();
+                root.press-started(self.mouse-x, self.mouse-y);
+            } else if (event.kind == cancel) {
+                root.cancelled = true;
+            }
+        }
+        clicked => {
+            if (root.enabled && !root.cancelled) { root.activated(); }
+        }
+    }
+}

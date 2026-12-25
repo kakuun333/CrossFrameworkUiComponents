@@ -1,0 +1,119 @@
+schema_version: "1.3.0"  # Portable component contract.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Shared Material roles.
+theme: "@/styles/themes/light.yaml"  # Host can switch themes.
+component:  # Single selection with an exposed anchor.
+  name: ExposedDropdownMenu  # Public component.
+  description: A text field with a read-only or editable dropdown for selecting one item.  # Material exposed dropdown.
+  version: "1.1.0"  # Inherit the VerticalMenu overflow indicator.
+  category: inputs  # Selection control.
+  tags: [dropdown, combobox, select, filter, menu]  # Discovery.
+tokens:  # Menu selection and anchor colors.
+  primary: { type: color, value: $color_primary, description: Focus indication. }  # Active row.
+  icon: { type: color, value: $color_on_surface_variant, description: Disclosure arrow. }  # Trailing icon.
+  surface: { type: color, value: $color_surface_container_low, description: List background. }  # Elevated surface.
+  selected: { type: color, value: $color_primary_container, description: Selected row background. }  # Checked row.
+  on_selected: { type: color, value: $color_on_primary_container, description: Selected label and check. }  # Paired contrast.
+properties:  # The host accepts selection requests by updating selected_id.
+  label: { type: string, required: false, default: Label, description: Visible and accessible field name. }  # Floating label.
+  mode: { type: enum, enum_values: [read_only, editable], required: false, default: read_only, description: Select only or type to filter. }  # Both modes select an existing option.
+  selected_id: { type: string, required: false, default: item_2, description: Selected item ID or an empty string for no selection. }  # Unknown IDs display an empty field.
+  items:  # Same item model as VerticalMenu.
+    type: array  # Preserve source order.
+    required: false  # Empty lists show empty_text.
+    description: Options with unique id and label, optional icon, disabled and divider_before.  # Labels may repeat.
+    default:  # Example selection.
+      - { id: item_1, label: Item 1 }  # First.
+      - { id: item_2, label: Item 2 }  # Selected.
+      - { id: item_3, label: Item 3 }  # Last.
+  disabled: { type: boolean, required: false, default: false, description: Disable input and close the popup. }  # Block both triggers.
+  empty_text: { type: string, required: false, default: No matches, description: Message when no options match. }  # Non-selectable.
+slots: {}  # Fixed composition.
+state:  # Adapter maintains transient editing state.
+  open: { type: boolean, default: false, description: Popup visibility. }  # Keep focus on the editor.
+  display_value: { type: string, default: "", description: Selected label or temporary filter text. }  # Resolve by ID on mount and dismissal.
+events:  # Typing alone does not change selection.
+  selected_id_changed:  # Only a different enabled option can be committed.
+    description: Request a new selected ID.  # The host may reject it.
+    payload:  # Stable ID.
+      selected_id: { type: string, required: true, description: Chosen option ID. }  # Independent of the label.
+structure:  # Anchor and overlay share a width.
+  id: exposed_dropdown_menu  # Dismissal boundary.
+  kind: container  # Never displace adjacent content.
+  layout: { mode: overlay, width: 280, height: 56 }  # Outlined anchor.
+  children:  # Adapt the editor as a combobox and the menu as its listbox.
+    - id: anchor  # One keyboard stop.
+      kind: component  # Native text input.
+      component: TextField  # Reuse floating label and outline.
+      layout: { width: fill, height: fill }  # Reserve the trailing 48px.
+      component_properties:  # Adapter consumes value_changed locally.
+        label: { ref: properties.label }  # Accessible name.
+        value: { ref: state.display_value }  # Filter only after editing.
+        disabled: { ref: properties.disabled }  # Mirror host state.
+        read_only: { op: eq, args: [{ ref: properties.mode }, read_only] }  # Keep focusable.
+    - id: toggle  # Forward focus to the text field.
+      kind: container  # Pointer target.
+      enabled: &enabled { op: not, args: [{ ref: properties.disabled }] }  # Respect disabled.
+      layout: { mode: overlay, position: absolute, anchor_x: end, offset_y: 4, width: 48, height: 48 }  # Trailing edge.
+      children:  # Rotate in place.
+        - id: arrow  # Disclosure indicator.
+          kind: icon  # Theme color.
+          asset: "@/icons/arrow-drop-down.svg"  # Shared arrow.
+          layout: { position: absolute, width: 24, height: 24, anchor_x: center, anchor_y: center }  # Centered.
+          style:  # Keep the anchor stable.
+            foreground_color: { ref: tokens.icon }  # Surface variant ink.
+            opacity: { op: if, args: [*enabled, 1, 0.38] }  # Disabled treatment.
+            rotation_degrees: { op: if, args: [&open { op: and, args: [*enabled, { ref: state.open }] }, 180, 0] }  # Reverse on close.
+          accessibility: { role: none, hidden: true }  # Field exposes expanded state.
+    - id: options  # Flip above when needed.
+      kind: component  # Reuse motion and rows.
+      component: VerticalMenu  # Keep focus on the anchor while dragging the Scrollbar. Hide it when filtered rows fit.
+      layout: { position: absolute, width: fill, offset_y: 56, z_index: 2 }  # Overlay.
+      component_properties:  # Editable adapters filter labels by case-insensitive substring.
+        items: { ref: properties.items }  # Check the selected row with @/icons/check.svg.
+        accessible_name: { ref: properties.label }  # Listbox label.
+        open: *open  # Keep mounted for exit.
+      component_events:  # Close and restore the committed label after activation.
+        item_activated: { event: selected_id_changed, payload: { selected_id: item_id } }  # Suppress unchanged IDs.
+variants: []  # Mode changes behavior only.
+behavior:  # Local open and filter state.
+  state_management: controlled  # The selected ID is owned by the host.
+  interactions:  # Normalize editor activation to toggle and dismissal to cancel.
+    - name: toggle_menu  # Field or trailing arrow.
+      description: Show or hide options.  # Preserve the committed value.
+      trigger: { type: activate, target: toggle }  # Pointer or keyboard.
+      when: *enabled  # Ignore disabled input.
+      actions: [{ type: set_state, state: open, value: { op: not, args: [{ ref: state.open }] } }]  # Toggle.
+    - name: dismiss  # Escape, Tab, blur or outside press.
+      description: Discard the draft and close.  # No change request.
+      trigger: { type: cancel, target: exposed_dropdown_menu }  # Shared exit.
+      actions: [{ type: set_state, state: open, value: false }]  # Reset the display label.
+animations:  # Match menu entry and exit.
+  - { target: arrow, properties: [style.rotation_degrees], duration_ms: 400, easing: expressive_spatial, respect_reduced_motion: true }  # Half turn.
+responsive: []  # Constrain the popup to the available height.
+accessibility: { role: group, name: { ref: properties.label }, focusable: false }  # The native combobox owns focus.
+acceptance:  # Both modes share dismissal and selection.
+  behavior:  # Adapter tests cover filtered rows.
+    - name: open_options  # Read only.
+      description: Show options without committing.  # Anchor.
+      given: { properties.mode: read_only }  # Default.
+      when: [{ trigger: { type: activate, target: toggle } }]  # Open.
+      expect: [{ type: value, ref: state.open, equals: true }]  # Visible.
+    - name: cancel_filter  # Editable.
+      description: Cancel without changing the selected ID.  # Escape.
+      given: { properties.mode: editable, state.open: true }  # Filter active.
+      when: [{ trigger: { type: cancel, target: exposed_dropdown_menu } }]  # Dismiss.
+      expect:  # No commit.
+        - { type: value, ref: state.open, equals: false }  # Closed.
+        - { type: event, event: selected_id_changed, count: 0 }  # No request.
+    - name: disabled  # Disabled field.
+      description: Ignore activation.  # Inert.
+      given: { properties.disabled: true }  # Locked.
+      when: [{ trigger: { type: activate, target: toggle } }]  # Attempt.
+      expect: [{ type: value, ref: state.open, equals: false }]  # Closed.
+  visual:  # Expanded indicator.
+    - name: expanded  # Both modes.
+      description: Point the arrow upward.  # End frame.
+      viewport: { width: 360, height: 400 }  # Full menu.
+      given: { state.open: true }  # Expanded.
+      expect: [{ target: arrow, path: style.rotation_degrees, equals: 180 }]  # Half turn.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Rasterization.

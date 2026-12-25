@@ -1,0 +1,84 @@
+schema_version: "1.3.0"
+component:
+  name: ThemedButton
+  version: "1.0.0"
+  description: A single action with a themeable surface and caption.
+stylesheets: [../stylesheet.yaml]
+theme: ../themes/light.yaml
+tokens: {}
+properties:
+  label: { type: string, required: false, default: Save, description: Visible action name. }
+  disabled: { type: boolean, required: false, default: false, description: Block activation. }
+slots: {}
+state:
+  hovered: { type: boolean, default: false, description: Pointer is over the button. }
+  pressed: { type: boolean, default: false, description: Pointer is held down. }
+events:
+  activated: { description: The user requested the action., payload: {} }
+structure:
+  id: button
+  kind: container
+  classes: [button_primary]
+  layout: { mode: row, align: center, justify: center, min_width: 88 }
+  style: { opacity: 1 }
+  enabled: { op: not, args: [{ ref: properties.disabled }] }
+  children:
+    - id: caption
+      kind: text
+      classes: [body, primary_label]
+      text: { ref: properties.label }
+      style:
+        typography: { font_weight: 600 }
+      accessibility: { hidden: true }
+variants: []
+behavior:
+  state_management: controlled
+  interactions:
+    - name: activate
+      description: Emit a single action for pointer or keyboard activation.
+      trigger: { type: activate, target: button }
+      when: { op: not, args: [{ ref: properties.disabled }] }
+      actions: [{ type: emit_event, event: activated, payload: {} }]
+    - name: enter
+      description: Start hover feedback.
+      trigger: { type: pointer_enter, target: button }
+      actions: [{ type: set_state, state: hovered, value: true }]
+    - name: leave
+      description: End hover and press feedback.
+      trigger: { type: pointer_leave, target: button }
+      actions:
+        - { type: set_state, state: hovered, value: false }
+        - { type: set_state, state: pressed, value: false }
+    - name: press
+      description: Start press feedback.
+      trigger: { type: pointer_down, target: button }
+      actions: [{ type: set_state, state: pressed, value: true }]
+    - name: release
+      description: End press feedback.
+      trigger: { type: pointer_up, target: button }
+      actions: [{ type: set_state, state: pressed, value: false }]
+    - name: cancel
+      description: Cancel without activation.
+      trigger: { type: cancel, target: button }
+      actions: [{ type: set_state, state: pressed, value: false }]
+animations: []
+responsive: []
+accessibility:
+  role: button
+  name: { ref: properties.label }
+  disabled: { ref: properties.disabled }
+  focusable: { op: not, args: [{ ref: properties.disabled }] }
+acceptance:
+  behavior:
+    - name: activate_once
+      description: One activation fires one event.
+      given: {}
+      when: [{ trigger: { type: activate, target: button } }]
+      expect: [{ type: event, event: activated, count: 1 }]
+  visual:
+    - name: disabled
+      description: Disable interactive cues in every theme.
+      viewport: { width: 320, height: 180 }
+      given: { properties.disabled: true, state.hovered: true }
+      expect: [{ target: button, path: style.opacity, equals: 0.5 }]
+      tolerance: { geometry_px: 1, color_channel: 2 }

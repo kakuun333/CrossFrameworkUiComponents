@@ -1,0 +1,22 @@
+import { Theme } from "theme.slint";
+import { Switch } from "switch.slint";
+
+export component SettingRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <bool> checked <=> control.checked;
+    in property <bool> disabled <=> control.disabled;
+    callback checked-changed(bool);
+
+    Text {
+        text: root.label;
+        color: Theme.on-surface;
+        font-size: 16px;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+        accessible-role: none;
+    }
+    control := Switch {
+        accessible-name: root.label;
+        checked-changed(value) => { root.checked-changed(value); }
+    }
+}

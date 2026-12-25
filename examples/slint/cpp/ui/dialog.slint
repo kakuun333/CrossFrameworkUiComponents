@@ -1,0 +1,151 @@
+import { Theme } from "theme.slint";
+import { Button, ButtonColor } from "button.slint";
+import { IconButton } from "icon-button.slint";
+
+export enum DialogVariant { basic, full-screen }
+
+// Place above the window content. The host owns visibility and any draft data.
+export component ModalDialog inherits FocusScope {
+    in property <bool> open;
+    in property <DialogVariant> variant: basic;
+    in property <string> title;
+    in property <string> text;
+    in property <string> dismiss-label: "Cancel";
+    in property <string> confirm-label: "Confirm";
+    in property <bool> confirm-disabled;
+    in property <length> dialog-width: 420px;
+    callback dismissed();
+    callback confirmed();
+    private property <bool> full: variant == DialogVariant.full-screen;
+
+    visible: open;
+    enabled: open;
+    focus-on-tab-navigation: false;
+    focus-on-click: false;
+    accessible-role: groupbox;
+    accessible-label: title;
+    accessible-description: text;
+    function focus-dismiss() {
+        if root.full { close-button.focus(); }
+        else { cancel.focus(); }
+    }
+    changed open => {
+        if root.open {
+            body.content-y = 0px;
+            root.focus-dismiss();
+        }
+    }
+    init => { if root.open { root.focus-dismiss(); } }
+    key-pressed(event) => {
+        if event.text == Key.Escape {
+            root.dismissed();
+            return accept;
+        }
+        return reject;
+    }
+
+    Rectangle {
+        background: #00000052;
+        TouchArea {
+            clicked => { if !root.full { root.dismissed(); } }
+        }
+    }
+    surface := Rectangle {
+        width: root.full ? root.width : min(root.dialog-width, max(280px, root.width - 48px), root.width - 16px);
+        // Absolute positioning needs explicit action widths. Wrap only when both labels cannot fit.
+        private property <length> action-width: self.width - 48px;
+        private property <length> extra-row: !root.full && cancel.preferred-width + 8px + confirm.preferred-width > action-width
+            ? cancel.height + 8px : 0px;
+        height: root.full ? root.height : min(root.height - 48px, 160px + content.preferred-height + extra-row);
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        background: root.full ? Theme.surface : Theme.surface-container-high;
+        border-radius: root.full ? 0px : 28px;
+        drop-shadow-color: root.full ? transparent : #00000033;
+        drop-shadow-blur: 8px;
+        drop-shadow-offset-y: 4px;
+        TouchArea { }
+        // Keep Tab navigation inside the modal even with arbitrary slotted controls.
+        FocusScope {
+            enabled: root.open;
+            focus-on-click: false;
+            changed has-focus => {
+                if self.has-focus && root.open {
+                    if root.confirm-disabled { root.focus-dismiss(); }
+                    else { confirm.focus(); }
+                }
+            }
+        }
+        close-button := IconButton {
+            visible: root.full;
+            disabled: !root.full || !root.open;
+            x: 4px;
+            y: 8px;
+            icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/close.svg");
+            label: root.dismiss-label;
+            color-option: standard;
+            activated => { root.dismissed(); }
+        }
+        Text {
+            x: root.full ? 56px : 24px;
+            y: root.full ? 16px : 24px;
+            width: root.full ? confirm.x - self.x - 8px : parent.width - 48px;
+            height: 32px;
+            text: root.title;
+            font-size: root.full ? 22px : 24px;
+            color: Theme.on-surface;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+        cancel := Button {
+            visible: !root.full;
+            disabled: root.full || !root.open;
+            label: root.dismiss-label;
+            color-option: ButtonColor.text;
+            width: min(self.preferred-width, surface.action-width);
+            x: (surface.extra-row > 0px ? parent.width - 24px : confirm.x - 8px) - self.width;
+            y: confirm.y - surface.extra-row;
+            activated => { root.dismissed(); }
+        }
+        body := Flickable {
+            y: root.full ? 88px : 72px;
+            width: root.full ? min(560px, parent.width - 48px) : parent.width - 48px;
+            x: (parent.width - self.width) / 2;
+            height: max(0px, parent.height - self.y - (root.full ? 24px : 88px + surface.extra-row));
+            content-width: self.width;
+            content-height: max(self.height, content.preferred-height);
+            interactive: self.content-height > self.height;
+            content := VerticalLayout {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: self.preferred-height;
+                spacing: 24px;
+                if root.text != "": Text {
+                    text: root.text;
+                    wrap: word-wrap;
+                    font-size: 14px;
+                    color: Theme.on-surface-variant;
+                }
+                @children
+            }
+        }
+        confirm := Button {
+            width: min(self.preferred-width, root.full ? parent.width - 72px : surface.action-width);
+            x: parent.width - self.width - (root.full ? 8px : 24px);
+            y: root.full ? 12px : parent.height - self.height - 24px;
+            label: root.confirm-label;
+            color-option: ButtonColor.text;
+            disabled: !root.open || root.confirm-disabled;
+            activated => { root.confirmed(); }
+        }
+        FocusScope {
+            enabled: root.open;
+            focus-on-click: false;
+            changed has-focus => {
+                if self.has-focus && root.open { root.focus-dismiss(); }
+            }
+        }
+    }
+}

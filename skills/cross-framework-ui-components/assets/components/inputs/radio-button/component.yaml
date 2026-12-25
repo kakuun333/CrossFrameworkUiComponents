@@ -1,0 +1,207 @@
+# Material 3 radio button. The group owns one selected option.
+schema_version: "1.3.0"  # Shared component DSL.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Shared Material color roles.
+theme: "@/styles/themes/light.yaml"  # Default when the host has no preference.
+component:  # Standard library identity.
+  name: RadioButton  # Public component name.
+  description: A controlled radio button for one choice in a mutually exclusive group.  # Library summary.
+  version: "1.0.0"  # Initial contract.
+  category: inputs  # Selection controls.
+  tags: [radio, selection, single_choice]  # Search terms.
+
+tokens:  # Material color scheme.
+  target: { type: length, value: 48, description: Pointer target size. }  # Includes the space around the box.
+  layer: { type: length, value: 40, description: Diameter of the interaction layer. }  # Hover, focus and press feedback.
+  primary: { type: color, value: $color_primary, description: Selected ring and dot. }  # Primary color.
+  outline: { type: color, value: $color_on_surface_variant, description: Resting unchecked border. }  # On surface variant.
+  ink: { type: color, value: $color_on_surface, description: Active outline and disabled ink. }  # On surface.
+
+properties:  # The parent derives selected from its current choice.
+  selected: { type: boolean, required: false, default: false, description: Whether this option is selected. }  # Never toggle off directly.
+  disabled: { type: boolean, required: false, default: false, description: Prevent focus and selection changes. }  # Still display external updates.
+  accessible_name: { type: string, required: false, default: Option, description: Accessible option label. }  # Supply a distinct name.
+slots: {}  # The host places any visible caption beside the control.
+state:  # Transient interactions.
+  hovered: { type: boolean, default: false, description: Pointer inside the hit area. }  # Hover layer.
+  focused: { type: boolean, default: false, description: Control has input focus. }  # Preserve keyboard navigation.
+  pointer_focus: { type: boolean, default: false, description: Pointer was the last input while focused. }  # Hide the keyboard layer after a click.
+  pressed: { type: boolean, default: false, description: Pointer held inside the hit area. }  # Press layer.
+events:  # Allow the group to replace its previous choice.
+  selected_changed:  # Only emitted for a new selection.
+    description: Request selection of this option.  # The group can decline.
+    payload:  # Selection proposal.
+      selected: { type: boolean, required: true, description: Always true. }  # Deselect siblings in the host.
+
+structure:  # Center visual elements in one focusable target.
+  id: target  # Sole event receiver.
+  kind: container  # Independent of native widget padding.
+  layout: { mode: absolute, width: { ref: tokens.target }, height: { ref: tokens.target } }  # Fixed square.
+  style: { cursor: pointer }  # Indicate an available action.
+  enabled: { op: not, args: [{ ref: properties.disabled }] }  # Block user input when disabled.
+  children:  # Paint the state layer behind the ring and dot.
+    - id: state_layer  # Circular interaction feedback.
+      kind: container  # Flat translucent disk.
+      layout: { width: { ref: tokens.layer }, height: { ref: tokens.layer }, anchor_x: center, anchor_y: center }  # Center on the ring.
+      style: { corner_radius: 20, background_color: { ref: tokens.ink }, opacity: 0 }  # Hidden at rest.
+      accessibility: { role: none, hidden: true }  # Decorative.
+    - id: ring  # Hollow circle.
+      kind: container  # Border inside the diameter.
+      layout: { width: 20, height: 20, anchor_x: center, anchor_y: center }  # Center the outer ring.
+      style: { corner_radius: 10, border_width: 2, border_color: { ref: tokens.outline } }  # Neutral at rest.
+      accessibility: { role: none, hidden: true }  # Decorative.
+    - id: dot  # Selection mark.
+      kind: container  # Filled circle.
+      layout: { width: 10, height: 10, anchor_x: center, anchor_y: center }  # Leave three pixels inside the ring.
+      style: { corner_radius: 5, background_color: { ref: tokens.primary }, scale: 0 }  # Collapsed when unselected.
+      accessibility: { role: none, hidden: true }  # Decorative.
+
+variants:  # Higher priorities override earlier colors.
+  - name: hovered  # Hover feedback.
+    description: Emphasize the edge under the pointer.  # Keep the ring stationary.
+    priority: 10  # Lowest feedback priority.
+    when: { ref: state.hovered }  # Pointer inside.
+    overrides:  # Apply the hover layer.
+      - { target: state_layer, style: { opacity: 0.08 } }  # Eight percent.
+      - { target: ring, style: { border_color: { ref: tokens.ink } } }  # Darker outline.
+  - name: focused  # Focus or press feedback.
+    description: Emphasize an active radio button.  # Visible for keyboard interaction.
+    priority: 20  # Stronger than hover.
+    when:  # Show the layer during a press or keyboard focus.
+      op: or  # Either interaction.
+      args:  # Active feedback.
+        - { ref: state.pressed }  # Pointer is down.
+        - { op: and, args: [{ ref: state.focused }, { op: not, args: [{ ref: state.pointer_focus }] }] }  # Keyboard focus.
+    overrides:  # Increase contrast.
+      - { target: state_layer, style: { opacity: 0.12 } }  # Twelve percent.
+      - { target: ring, style: { border_color: { ref: tokens.ink } } }  # Active outline.
+  - name: selected  # Primary ink.
+    description: Reveal the dot and color the ring.  # Accepted selection.
+    priority: 30  # Override neutral feedback.
+    when: { ref: properties.selected }  # Consumer selection.
+    overrides:  # Keep the disk centered.
+      - { target: dot, style: { scale: 1 } }  # Full size.
+      - { target: ring, style: { border_color: { ref: tokens.primary } } }  # Selected edge.
+      - { target: state_layer, style: { background_color: { ref: tokens.primary } } }  # Selected feedback.
+  - name: disabled  # Unavailable state.
+    description: Dim the mark and remove interaction feedback.  # Disabled overrides selection colors.
+    priority: 50  # Highest priority.
+    when: { ref: properties.disabled }  # Consumer blocks input.
+    overrides:  # Use on-surface ink at reduced opacity.
+      - { target: target, style: { cursor: not_allowed, opacity: 0.38 } }  # Dim all layers together.
+      - { target: state_layer, style: { opacity: 0 } }  # No hover or focus feedback.
+      - { target: ring, style: { border_color: { ref: tokens.ink } } }  # Neutral outline.
+      - { target: dot, style: { background_color: { ref: tokens.ink } } }  # Keep selected state legible.
+
+behavior:  # Only the consumer changes public selection.
+  state_management: controlled  # Send proposals to the host.
+  interactions:  # Normalize mouse, touch and keyboard activation.
+    - name: request_selection  # One semantic activation.
+      description: Select only an unselected option.  # A second click keeps the choice.
+      trigger: { type: activate, target: target }  # Click, Space or group navigation.
+      when: { op: not, args: [{ op: or, args: [{ ref: properties.disabled }, { ref: properties.selected }] }] }  # Skip redundant requests.
+      actions:  # One proposal.
+        - { type: emit_event, event: selected_changed, payload: { selected: true } }  # Parent owns the group.
+    - name: on_pointer_enter  # Handle pointer enter.
+      description: Set the hovered state.  # Transient feedback.
+      trigger: { type: pointer_enter, target: target }  # Listen on the full target.
+      actions:  # Update local feedback only.
+        - { type: set_state, state: hovered, value: true }  # Show feedback.
+    - name: on_pointer_leave  # Handle pointer leave.
+      description: Clear the hovered state.  # Transient feedback.
+      trigger: { type: pointer_leave, target: target }  # Listen on the full target.
+      actions:  # Update local feedback only.
+        - { type: set_state, state: hovered, value: false }  # Remove feedback.
+        - { type: set_state, state: pressed, value: false }  # Cancel a press dragged outside.
+    - name: on_pointer_down  # Handle pointer down.
+      description: Set the pressed state.  # Transient feedback.
+      trigger: { type: pointer_down, target: target }  # Listen on the full target.
+      actions:  # Update local feedback only.
+        - { type: set_state, state: pointer_focus, value: true }  # Also covers a click while already focused.
+        - { type: set_state, state: pressed, value: true }  # Show feedback.
+    - name: on_pointer_up  # Handle pointer up.
+      description: Clear the pressed state.  # Transient feedback.
+      trigger: { type: pointer_up, target: target }  # Listen on the full target.
+      actions:  # Update local feedback only.
+        - { type: set_state, state: pressed, value: false }  # Remove feedback.
+    - name: on_cancel  # Handle cancel.
+      description: Clear the pressed state.  # Transient feedback.
+      trigger: { type: cancel, target: target }  # Listen on the full target.
+      actions:  # Update local feedback only.
+        - { type: set_state, state: pressed, value: false }  # Remove feedback.
+    - name: on_focus_in  # Handle focus in.
+      description: Set the focused state.  # Transient feedback.
+      trigger: { type: focus_in, target: target }  # Listen on the full target.
+      actions:  # Update local feedback only.
+        - { type: set_state, state: focused, value: true }  # Track focus independently of the layer.
+    - name: on_focus_out  # Handle focus out.
+      description: Clear the focused state.  # Transient feedback.
+      trigger: { type: focus_out, target: target }  # Listen on the full target.
+      actions:  # Update local feedback only.
+        - { type: set_state, state: focused, value: false }  # Remove feedback.
+        - { type: set_state, state: pointer_focus, value: false }  # Allow Tab to show the layer again.
+    - name: on_space  # Return to keyboard interaction.
+      description: Show keyboard focus on Space.  # Activation is handled separately.
+      trigger: { type: key_down, target: target, key: space }  # Space key.
+      actions:  # Keep the current focus.
+        - { type: set_state, state: pointer_focus, value: false }  # Restore feedback.
+    - name: on_enter  # Return to keyboard interaction.
+      description: Show keyboard focus on Enter.  # Activation is handled separately.
+      trigger: { type: key_down, target: target, key: enter }  # Enter key.
+      actions:  # Keep the current focus.
+        - { type: set_state, state: pointer_focus, value: false }  # Restore feedback.
+animations:  # Animate accepted properties without delaying events.
+  - target: state_layer  # Interaction feedback.
+    from: &enabled { op: not, args: [{ ref: properties.disabled }] }  # Skip re-enabling.
+    when: *enabled  # Stop on disable.
+    properties: [style.opacity]  # Animate only the feedback layer.
+    duration_ms: 100  # Short fade.
+    easing: ease_out  # Fast onset.
+    respect_reduced_motion: true  # Honor host preferences.
+  - target: dot  # Expand or contract around the center.
+    from: *enabled  # Skip re-enabling.
+    when: *enabled  # Stop on disable.
+    properties: [style.scale]  # Preserve layout.
+    duration_ms: 150  # Quick selection.
+    easing: ease_out  # Fast onset.
+    respect_reduced_motion: true  # Honor host preferences.
+responsive: []  # Fixed touch target.
+accessibility:  # Provide a single radio per option.
+  role: radio  # Host groups related choices.
+  name: { ref: properties.accessible_name }  # Distinct label.
+  checked: { ref: properties.selected }  # Accepted selection.
+  disabled: { ref: properties.disabled }  # Mirror availability.
+  focusable: { op: not, args: [{ ref: properties.disabled }] }  # Group manages sequential focus.
+
+acceptance:  # Portable checks.
+  behavior:  # Verify proposal counts.
+    - name: select  # Activate an option.
+      description: Request selection without committing it.  # Check ownership.
+      given: { properties.selected: false, properties.disabled: false }  # Initial option.
+      when: [{ trigger: { type: activate, target: target } }]  # One activation.
+      expect:  # Count requests and inspect input.
+        - { type: event, event: selected_changed, count: 1, payload: { selected: true } }  # Selection request.
+        - { type: value, ref: properties.selected, equals: false }  # No local commit.
+    - name: already_selected  # Activate an option.
+      description: Ignore repeat activation.  # Check ownership.
+      given: { properties.selected: true, properties.disabled: false }  # Initial option.
+      when: [{ trigger: { type: activate, target: target } }]  # One activation.
+      expect:  # Count requests and inspect input.
+        - { type: event, event: selected_changed, count: 0 }  # Selection request.
+        - { type: value, ref: properties.selected, equals: true }  # No local commit.
+    - name: disabled  # Activate an option.
+      description: Block disabled selection.  # Check ownership.
+      given: { properties.selected: false, properties.disabled: true }  # Initial option.
+      when: [{ trigger: { type: activate, target: target } }]  # One activation.
+      expect:  # Count requests and inspect input.
+        - { type: event, event: selected_changed, count: 0 }  # Selection request.
+        - { type: value, ref: properties.selected, equals: false }  # No local commit.
+  visual:  # Verify the selection mark.
+    - name: selected  # Accepted selection.
+      description: Display a dot inside the ring.  # Material geometry.
+      viewport: { width: 320, height: 180 }  # Logical pixels.
+      given: { properties.selected: true }  # Active choice.
+      expect:  # Check geometry and ink.
+        - { target: ring, path: layout.width, equals: 20 }  # Outer diameter.
+        - { target: dot, path: style.scale, equals: 1 }  # Visible dot.
+        - { target: ring, path: style.border_color, equals: { ref: tokens.primary } }  # Selected color.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rounding.

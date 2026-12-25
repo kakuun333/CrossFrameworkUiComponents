@@ -1,0 +1,155 @@
+@import './motion.css';
+
+.fab {
+  --side: 56px;
+  --corner: 16px;
+  --icon: 24px;
+  --tone: var(--color-primary);
+  --on-tone: var(--color-on-primary);
+  --container: var(--color-primary-container);
+  --ink: var(--color-on-primary-container);
+  --spatial: var(--motion-fast-spatial);
+  --effects: var(--motion-fast-effects);
+  position: fixed;
+  z-index: 1;
+  inset-inline-end: 16px;
+  bottom: var(--inset);
+  width: var(--side);
+  height: var(--side);
+  pointer-events: none;
+}
+
+.fab[data-size="medium"] { --side: 80px; --corner: 20px; --icon: 28px; }
+.fab[data-size="large"] { --side: 96px; --corner: 28px; --icon: 36px; }
+
+.fab[data-color="secondary"] {
+  --tone: var(--color-secondary);
+  --on-tone: var(--color-on-secondary);
+  --container: var(--color-secondary-container);
+  --ink: var(--color-on-secondary-container);
+}
+
+.fab[data-color="tertiary"] {
+  --tone: var(--color-tertiary);
+  --on-tone: var(--color-on-tertiary);
+  --container: var(--color-tertiary-container);
+  --ink: var(--color-on-tertiary-container);
+}
+
+.outside {
+  position: fixed;
+  inset: 0;
+  pointer-events: auto;
+}
+
+.fab button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  cursor: pointer;
+  color: var(--ink);
+  background: var(--container);
+  font: 500 16px/24px Inter, sans-serif;
+}
+
+.fab button:focus-visible { outline: 3px solid currentColor; outline-offset: -4px; }
+.fab button::before, .fab i {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  background: currentColor;
+  opacity: 0;
+}
+.fab button::before { inset: 0; transition: opacity var(--effects); }
+.fab button:hover::before { opacity: 0.08; }
+.fab button:is(:active, :focus-visible)::before { opacity: 0.1; }
+.fab i { width: 290%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; }
+
+.fab .trigger {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 0;
+  pointer-events: auto;
+  width: var(--side);
+  height: var(--side);
+  border-radius: var(--corner);
+  box-shadow: 0 3px 8px #0003, 0 1px 3px #0002;
+  justify-content: center;
+  transition: width var(--spatial), height var(--spatial), border-radius var(--spatial),
+    color var(--effects), background-color var(--effects);
+}
+.fab[data-expanded="true"] .trigger {
+  --icon: 20px;
+  width: 56px;
+  height: 56px;
+  border-radius: 28px;
+  background: var(--tone);
+  color: var(--on-tone);
+}
+
+.fab button span {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  background: currentColor;
+  mask: center / contain no-repeat;
+}
+.fab .trigger span {
+  width: var(--icon);
+  height: var(--icon);
+  mask-image: url('../../../../skills/cross-framework-ui-components/assets/icons/add.svg');
+  transition: width var(--spatial), height var(--spatial), mask-image 0s 48ms allow-discrete;
+}
+.fab[data-expanded="true"] .trigger span {
+  mask-image: url('../../../../skills/cross-framework-ui-components/assets/icons/close.svg');
+}
+
+.menu {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: calc(100% + 8px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - var(--side) - var(--inset) - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.fab[data-expanded="true"] .menu { pointer-events: auto; }
+.row {
+  display: grid;
+  justify-items: end;
+  flex: none;
+  width: max-content;
+  max-width: 100%;
+}
+.row button {
+  border-radius: 28px;
+  width: 0%;
+  height: 56px;
+  min-width: 0;
+  opacity: 0;
+  justify-content: flex-end;
+  transition: width var(--spatial) var(--delay), opacity var(--effects) var(--delay);
+}
+.row span { margin-inline: 24px 8px; }
+.row b {
+  flex: none;
+  font-weight: inherit;
+  white-space: nowrap;
+  margin-inline-end: 24px;
+  max-width: calc(100vw - 112px);
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.fab[data-expanded="true"] .row button { width: 100%; opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .fab button, .fab button::before, .fab .trigger span { transition: none; }
+}

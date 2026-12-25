@@ -1,0 +1,196 @@
+import { Theme } from "theme.slint";
+import { ActivationArea } from "activation-area.slint";
+import { Badge, BadgeVariant } from "badge.slint";
+
+export struct DestinationBadge {
+    variant: BadgeVariant,
+    label: string,
+    description: string,
+}
+
+export struct NavigationDestination {
+    id: string,
+    label: string,
+    icon: image,
+    disabled: bool,
+    badge: DestinationBadge,
+}
+
+component RailButton inherits Rectangle {
+    in property <string> label;
+    in property <image> icon;
+    in property <bool> menu;
+    in property <float> expansion;
+    in property <bool> selected;
+    in property <bool> disabled;
+    in property <DestinationBadge> badge;
+    callback activated();
+
+    height: menu ? 48px : 56px;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-description: badge.description;
+    accessible-enabled: !disabled;
+    accessible-checkable: !menu;
+    accessible-checked: selected;
+    accessible-action-default => { if !root.disabled { root.activated(); } }
+    forward-focus: input;
+
+    private property <color> ink: disabled ? Theme.on-surface
+        : selected ? Theme.on-secondary-container : Theme.on-surface-variant;
+    animate ink { duration: 160ms; easing: ease-out; }
+    private property <float> selection: selected ? 1 : 0;
+    animate selection { duration: 322ms; easing: spring(0.2); }
+    private property <float> wave: 1;
+    private property <bool> playing;
+    private property <length> origin-x;
+    private property <length> origin-y;
+    animate wave { duration: 320ms; easing: ease-out; enabled: playing; }
+
+    pill := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: root.menu ? 0px : 2px * (1 - root.expansion);
+        width: root.menu ? 48px : 56px + 140px * root.expansion;
+        height: root.menu ? 48px : 32px + 24px * root.expansion;
+        border-radius: self.height / 2;
+        clip: true;
+        Rectangle {
+            width: parent.width * max(0, root.selection);
+            x: (parent.width - self.width) / 2;
+            height: parent.height;
+            background: Theme.secondary-container;
+            border-radius: parent.border-radius;
+            opacity: clamp(root.selection, 0, 1);
+        }
+        Rectangle {
+            border-radius: parent.border-radius;
+            background: root.ink;
+            opacity: root.disabled ? 0 : input.pressed ? 0.12 : input.hovered ? 0.08 : 0;
+            animate opacity { duration: 100ms; easing: ease-out; enabled: !root.disabled; }
+        }
+        Rectangle {
+            x: root.origin-x - self.width / 2;
+            y: root.origin-y - self.height / 2;
+            width: 2.4 * parent.width * root.wave;
+            height: self.width;
+            border-radius: self.width / 2;
+            background: root.ink;
+            opacity: root.disabled ? 0 : min(0.14, (1 - root.wave) * 0.6);
+        }
+        Rectangle {
+            border-radius: parent.border-radius;
+            border-color: Theme.primary;
+            border-width: input.keyboard-focus ? 2px : 0px;
+        }
+        Image {
+            width: 24px;
+            height: 24px;
+            x: root.menu ? 12px : 16px + 8px * root.expansion;
+            y: (parent.height - self.height) / 2;
+            source: root.icon;
+            colorize: root.ink;
+            opacity: root.disabled ? 0.38 : 1;
+            accessible-role: none;
+        }
+    }
+    // Keep the badge outside the clipped ripple and attached to the 24px icon.
+    status := Badge {
+        visible: root.badge.description != "";
+        variant: root.badge.variant;
+        label: root.badge.label;
+        x: min(parent.width - self.width, self.height == 6px ? 54px : 48px);
+        y: 6px + 10px * root.expansion - (self.height == 6px ? 0px : 6px);
+        opacity: root.disabled ? 0.38 : 1;
+    }
+    if !root.menu: Text {
+        private property <bool> inline-label: root.expansion >= 0.5;
+        private property <float> visibility: clamp(2 * root.expansion - 1, -1, 1);
+        x: inline-label ? max(72px, status.visible ? status.x + status.width + 8px : 0px) : 4px;
+        y: inline-label ? 0px : 38px;
+        width: inline-label ? max(0px, parent.width - self.x - 24px) : 88px;
+        height: inline-label ? parent.height : 16px;
+        text: root.label;
+        font-size: inline-label ? 14px : 12px;
+        font-weight: root.selected ? 600 : 500;
+        color: root.selected && !inline-label ? Theme.on-surface
+            : root.disabled ? Theme.on-surface : root.selected ? Theme.on-secondary-container : Theme.on-surface-variant;
+        animate color { duration: 160ms; easing: ease-out; }
+        opacity: visibility * visibility * (root.disabled ? 0.38 : 1);
+        horizontal-alignment: inline-label ? left : center;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+    input := ActivationArea {
+        enabled: !root.disabled;
+        press-started(px, py) => {
+            root.origin-x = self.keyboard-focus ? pill.width / 2 : clamp(px - pill.x, 0px, pill.width);
+            root.origin-y = self.keyboard-focus ? pill.height / 2 : clamp(py - pill.y, 0px, pill.height);
+            root.playing = false;
+            root.wave = 0;
+            root.playing = true;
+            root.wave = 1;
+        }
+        activated => { root.activated(); }
+    }
+}
+
+export component NavigationRail inherits Rectangle {
+    in property <[NavigationDestination]> destinations: [
+        { id: "home", label: "Home", icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/home.svg"),
+          badge: { variant: BadgeVariant.small, description: "New activity" } },
+        { id: "profile", label: "Profile", icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/person.svg"),
+          badge: { variant: BadgeVariant.large, label: "8", description: "8 notifications" } },
+        { id: "audio", label: "Audio", icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/volume.svg"),
+          badge: { variant: BadgeVariant.large, label: "999+", description: "Over 999 notifications" } },
+        { id: "demos", label: "Demos", icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/widgets.svg") },
+        { id: "more", label: "More", icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/options-horizontal.svg"), disabled: true },
+    ];
+    in property <string> selected-id: "home";
+    in property <bool> expanded;
+    in property <string> accessible-name: "Main navigation";
+    callback expanded-changed(bool);
+    callback selected-id-changed(string);
+
+    accessible-role: navigation;
+    accessible-label: accessible-name;
+    background: Theme.surface;
+    // Default spatial spring: natural period 2π / sqrt(380), damping ratio 0.8.
+    private property <float> expansion: expanded ? 1 : 0;
+    animate expansion { duration: 322ms; easing: spring(0.2); }
+    width: 96px + 124px * expansion;
+
+    RailButton {
+        x: 24px;
+        y: 12px;
+        width: 48px;
+        menu: true;
+        label: root.expanded ? "Collapse navigation" : "Expand navigation";
+        icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/menu.svg");
+        activated => { root.expanded-changed(!root.expanded); }
+    }
+    Flickable {
+        y: 84px;
+        height: max(0px, parent.height - 96px);
+        width: parent.width;
+        content-width: self.width;
+        content-height: max(self.height, items.preferred-height);
+        items := VerticalLayout {
+            alignment: start;
+            spacing: max(0px, 4px * (1 - root.expansion));
+            for item in root.destinations: RailButton {
+                label: item.label;
+                icon: item.icon;
+                badge: item.badge;
+                selected: item.id == root.selected-id;
+                disabled: item.disabled;
+                expansion: root.expansion;
+                activated => {
+                    if !item.disabled && item.id != root.selected-id {
+                        root.selected-id-changed(item.id);
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,63 @@
+# From the repository root, run python scripts/build_docs.py preview.
+[project]
+site_name = "Cross-Framework UI Components"
+repo_url = "https://github.com/kakuun333/CrossFrameworkUiComponents"
+repo_name = "CrossFrameworkUiComponents"
+site_description = "Component DSL language reference and YAML examples in English and Traditional Chinese."
+docs_dir = "content"
+# Zensical requires a local output directory. The build script publishes it to build/docs/.
+site_dir = "site"
+extra_javascript = ["javascripts/language.js"]
+extra_css = ["stylesheets/gallery.css"]
+# Each navigation group contains the same chapters, in the order of extra.alternate.
+nav = [
+    { "Language Reference" = [
+        "index.md",
+        "assets/components.md",
+        "assets/styles.md",
+        "assets/icons.md",
+        "reference/contract.md",
+        "reference/structure.md",
+        "reference/appearance.md",
+        "reference/expressions.md",
+        "reference/behavior.md",
+        "reference/variants.md",
+        "reference/acceptance.md",
+    ] },
+    { "繁體中文" = [
+        "zh-TW/index.md",
+        "zh-TW/assets/components.md",
+        "zh-TW/assets/styles.md",
+        "zh-TW/assets/icons.md",
+        "zh-TW/reference/contract.md",
+        "zh-TW/reference/structure.md",
+        "zh-TW/reference/appearance.md",
+        "zh-TW/reference/expressions.md",
+        "zh-TW/reference/behavior.md",
+        "zh-TW/reference/variants.md",
+        "zh-TW/reference/acceptance.md",
+    ] },
+]
+
+[project.extra]
+alternate = [
+    { name = "English", link = "/", lang = "en" },
+    { name = "繁體中文", link = "/zh-TW/", lang = "zh-TW" },
+]
+
+[project.theme]
+custom_dir = "overrides"
+language = "en"
+features = ["navigation.top", "content.code.copy", "search.highlight"]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to light mode"

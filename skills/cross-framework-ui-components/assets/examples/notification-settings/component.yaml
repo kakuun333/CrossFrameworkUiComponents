@@ -1,0 +1,105 @@
+schema_version: "1.3.0"
+component:
+  name: NotificationSettings
+  version: "1.0.0"
+  description: Choose how to receive account notifications.
+# Resolve paths from this file, including when launched from another directory.
+stylesheets: [../../styles/stylesheet.yaml]
+theme: ../../styles/themes/light.yaml
+tokens: {}
+properties:
+  email_enabled: { type: boolean, required: false, default: true, description: Email preference. }
+  sms_enabled: { type: boolean, required: false, default: false, description: SMS preference. }
+  read_only: { type: boolean, required: false, default: false, description: Lock both switches. }
+  save_label: { type: string, required: false, default: Save changes, description: Action label. }
+slots: {}
+state: {}
+events:
+  email_enabled_changed:
+    description: Request an email preference change.
+    payload:
+      enabled: { type: boolean, required: true, description: Requested email preference. }
+  sms_enabled_changed:
+    description: Request an SMS preference change.
+    payload:
+      enabled: { type: boolean, required: true, description: Requested SMS preference. }
+  save_requested:
+    description: Ask the host to save the preferences.
+    payload: {}
+structure:
+  id: panel
+  kind: container
+  classes: [card]
+  layout: { mode: column, width: 360, padding: 24, gap: 20 }
+  style:
+    corner_radius: 16
+    shadow: { color: "#1E174015", offset_x: 0, offset_y: 6, blur_radius: 24 }
+  children:
+    - id: heading
+      kind: text
+      classes: [body]
+      text: Notifications
+      style:
+        typography: { font_size: 20, font_weight: 600, line_height: 26 }
+    - id: email_row
+      kind: container
+      layout: { mode: row, width: fill, align: center, justify: space_between }
+      children:
+        - id: email_label
+          kind: text
+          classes: [body]
+          text: Email notifications
+        - id: email_switch
+          kind: component
+          component: Switch
+          component_properties:
+            accessible_name: Email notifications
+            checked: { ref: properties.email_enabled }
+            disabled: { ref: properties.read_only }
+          component_events:
+            checked_changed:
+              event: email_enabled_changed
+              payload: { enabled: checked }
+    - id: sms_row
+      kind: container
+      layout: { mode: row, width: fill, align: center, justify: space_between }
+      children:
+        - id: sms_label
+          kind: text
+          classes: [body]
+          text: SMS notifications
+        - id: sms_switch
+          kind: component
+          component: Switch
+          component_properties:
+            accessible_name: SMS notifications
+            checked: { ref: properties.sms_enabled }
+            disabled: { ref: properties.read_only }
+          component_events:
+            checked_changed:
+              event: sms_enabled_changed
+              payload: { enabled: checked }
+    - id: save
+      kind: component
+      component: Button
+      layout: { align_self: end }
+      component_properties:
+        label: { ref: properties.save_label }
+        disabled: { ref: properties.read_only }
+      component_events:
+        activated: { event: save_requested, payload: {} }
+variants: []
+behavior: { state_management: controlled, interactions: [] }
+animations: []
+responsive: []
+accessibility: { role: group, name: Notifications }
+acceptance:
+  behavior:
+    - name: request_sms
+      description: Request SMS without changing the email setting.
+      given: { properties.sms_enabled: false }
+      when: [{ trigger: { type: activate, target: sms_switch } }]
+      expect:
+        - { type: event, event: sms_enabled_changed, count: 1, payload: { enabled: true } }
+        - { type: event, event: email_enabled_changed, count: 0 }
+  visual: []

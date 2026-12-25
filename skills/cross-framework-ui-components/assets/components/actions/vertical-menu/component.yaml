@@ -1,0 +1,130 @@
+# Material 3 action menu. The host anchors and dismisses this temporary surface.
+schema_version: "1.3.0"  # Portable component DSL.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Material color roles.
+theme: "@/styles/themes/light.yaml"  # Allow a dark host override.
+component:  # Discovery metadata.
+  name: VerticalMenu  # Public name.
+  description: A vertical list of actions on a temporary menu surface.  # Library summary.
+  version: "1.2.0"  # Draggable overflow indicator.
+  category: actions  # Commands for the current context.
+  tags: [menu, vertical, popup, actions]  # Search terms.
+
+tokens:  # Apply these roles to the repeated menu items as well.
+  surface: { type: color, value: $color_surface_container, description: Elevated menu background. }  # Theme surface.
+  ink: { type: color, value: $color_on_surface, description: Labels and state layers. }  # Primary text.
+  icon: { type: color, value: $color_on_surface_variant, description: Leading icon tint. }  # Secondary contrast.
+  divider: { type: color, value: $color_outline_variant, description: Separator between groups. }  # One pixel.
+  primary: { type: color, value: $color_primary, description: Keyboard focus background tint. }  # Applies to the focused item or trigger.
+  focus_opacity: { type: number, value: 0.10, description: Opacity of the keyboard focus layer. }  # Include disabled items without enabling their actions.
+  item_height: { type: length, value: 48, description: Single-line action height. }  # Full row target.
+  icon_size: { type: length, value: 24, description: Leading icon square. }  # Optional.
+  inset: { type: length, value: 12, description: Horizontal padding and icon gap. }  # Both edges.
+  label_size: { type: length, value: 16, description: Regular label size. }  # 24px line height.
+
+properties:  # Action IDs are independent of translated labels.
+  open: { type: boolean, required: false, default: true, description: Show the surface and accept commands. }  # Hosts can keep it mounted through exit.
+  items:  # Render in declaration order.
+    type: array  # One menuitem per entry.
+    required: false  # Standalone preview uses the example below.
+    description: Actions with unique string id and label, optional icon asset and boolean disabled and divider_before flags.  # No nested menus.
+    default:  # Example project commands.
+      - { id: save, label: Save changes, icon: "@/icons/check.svg" }  # Primary action.
+      - { id: copy, label: Save a copy, icon: "@/icons/restore.svg", disabled: true }  # Discoverable but unavailable.
+      - { id: reset, label: Reset settings, icon: "@/icons/settings.svg", divider_before: true }  # Separate group.
+  accessible_name: { type: string, required: false, default: Project actions, description: Name of the menu. }  # Identify the context.
+slots: {}  # Content comes from items.
+state: {}  # The adapter tracks keyboard versus pointer focus independently of the current row.
+events:  # No persistent selection.
+  item_activated:  # One enabled action.
+    description: Invoke an action by ID and let the host dismiss the menu.  # Pointer or keyboard.
+    payload:  # Action identity.
+      item_id: { type: string, required: true, description: Activated action ID. }  # Stable across reordering.
+  dismissed:  # Cancellation without a command.
+    description: Request dismissal without activating an item.  # The host handles outside presses.
+    payload: {}  # No selection.
+
+structure:  # The adapter repeats items in this column.
+  id: menu  # Input and focus boundary.
+  kind: container  # Elevated surface.
+  enabled: { ref: properties.open }  # Disable input immediately on exit.
+  layout:  # Scroll long lists.
+    mode: column  # Single vertical stack.
+    width: 208  # Constrain to the available viewport in the host.
+    max_height: 304  # Six rows and both insets.
+    padding: { top: 8, right: 0, bottom: 8, left: 0 }  # Full-width action targets.
+    overflow: scroll  # Overlay a trackless Scrollbar only while rows overflow. Drag without moving keyboard focus.
+  style:  # Material 3 menu container.
+    border_width: 0  # Keep the menu, trigger and rows borderless in every focus state.
+    scale: { op: if, args: [{ ref: properties.open }, 1, 0.8] }  # Uniform scale without reflow.
+    opacity: { op: if, args: [{ ref: properties.open }, 1, 0] }  # Fade independently of scale.
+    transform_origin: anchor  # Project the trigger onto the unscaled surface.
+    background_color: { ref: tokens.surface }  # Match the active theme.
+    foreground_color: { ref: tokens.ink }  # Default label color.
+    corner_radius: 4  # Extra small shape.
+    shadow: { color: "#00000033", offset_x: 0, offset_y: 2, blur_radius: 6 }  # Elevation.
+variants: []  # Keyboard focus fills the current row with primary at focus_opacity. Pointer opening leaves it clear.
+behavior:  # The host owns visibility.
+  state_management: controlled  # The owner commits changes to open.
+  interactions:  # Normalize activation once per command.
+    - name: invoke  # Filter disabled rows in the adapter.
+      description: Forward the enabled action ID once.  # Repeated invocations are independent.
+      trigger: { type: value_changed, target: menu }  # The adapter supplies a valid ID.
+      when: { ref: properties.open }  # Ignore late activations while exiting.
+      actions: [{ type: emit_event, event: item_activated, payload: { item_id: { ref: event.value } } }]  # Preserve identity.
+    - name: dismiss  # Cancel the current menu.
+      description: Close on Escape without invoking a command.  # Restore focus to the trigger.
+      trigger: { type: key_down, target: menu, key: escape }  # Keyboard cancellation.
+      when: { ref: properties.open }  # Dismiss at most once per open menu.
+      actions: [{ type: emit_event, event: dismissed, payload: {} }]  # No action ID.
+animations:  # Retain the inert surface through exit. Reverse from the current frame on reopen.
+  - target: menu  # Scale the surface and its children together.
+    properties: [style.scale]  # 80% closed, 100% open.
+    duration_ms: 320  # Sample the spatial spring through its first rebound.
+    easing: expressive_fast_spatial  # Stiffness 800, damping ratio 0.6.
+    respect_reduced_motion: true  # Snap to the target when requested.
+  - target: menu  # Fade the whole surface.
+    properties: [style.opacity]  # Zero to one without overshoot.
+    duration_ms: 160  # Also use for each row and trigger state layer.
+    easing: expressive_fast_effects  # Stiffness 3800, damping ratio 1.
+    respect_reduced_motion: true  # No delay for reduced motion.
+responsive: []  # Anchor placement belongs to the host.
+accessibility:  # Expose each item as a menuitem.
+  role: menu  # Vertical by default.
+  name: { ref: properties.accessible_name }  # Context label.
+  hidden: { op: not, args: [{ ref: properties.open }] }  # Remove from navigation as exit starts.
+  focusable: false  # Move focus among the items.
+acceptance:  # Exercise the normalized adapter boundary.
+  behavior:  # Activation and cancellation are mutually exclusive.
+    - name: closing  # Do not dispatch commands from the fading surface.
+      description: Ignore late input once the host closes the menu.  # Logical closure is immediate.
+      given: { properties.open: false }  # Closing or closed.
+      when: [{ trigger: { type: value_changed, target: menu }, data: { value: save } }]  # Late command.
+      expect:  # No callbacks.
+        - { type: event, event: item_activated, count: 0 }  # No duplicate.
+        - { type: node, target: menu, path: style.scale, equals: 0.8 }  # Resting scale.
+        - { type: node, target: menu, path: style.opacity, equals: 0 }  # Invisible.
+    - name: invoke_action  # Choose the final group.
+      description: Activate Reset settings.  # No cancellation.
+      given: {}  # Default actions.
+      when: [{ trigger: { type: value_changed, target: menu }, data: { value: reset } }]  # Enabled item.
+      expect:  # One command.
+        - { type: event, event: item_activated, count: 1, payload: { item_id: reset } }  # Stable ID.
+        - { type: event, event: dismissed, count: 0 }  # No duplicate close request.
+    - name: escape  # Keyboard dismissal.
+      description: Cancel without invoking the focused action.  # Leave host data unchanged.
+      given: {}  # Default actions.
+      when: [{ trigger: { type: key_down, target: menu, key: escape } }]  # Escape.
+      expect:  # Cancellation only.
+        - { type: event, event: dismissed, count: 1 }  # Close once.
+        - { type: event, event: item_activated, count: 0 }  # No command.
+  visual:  # Check the open surface.
+    - name: default_menu  # Three rows with one inset divider.
+      description: Draw a compact elevated surface.  # Shared theme.
+      viewport: { width: 896, height: 832 }  # Example desktop.
+      given: {}  # Default items.
+      expect:  # Measure the outer box.
+        - { target: menu, path: layout.width, equals: 208 }  # Logical pixels.
+        - { target: menu, path: style.border_width, equals: 0 }  # Focus never adds a stroke.
+        - { target: menu, path: style.corner_radius, equals: 4 }  # Extra small.
+        - { target: menu, path: style.background_color, equals: { ref: tokens.surface } }  # Surface container.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rounding.

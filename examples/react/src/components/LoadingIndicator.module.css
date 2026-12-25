@@ -1,0 +1,22 @@
+.indicator {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  vertical-align: middle;
+  pointer-events: none;
+  border-radius: 50%;
+  color: var(--color-primary);
+}
+
+.indicator[data-variant="contained"] {
+  background: var(--color-primary-container);
+  color: var(--color-on-primary-container);
+}
+
+.indicator > span {
+  display: flex;
+  width: 38px;
+  height: 38px;
+}

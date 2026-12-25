@@ -1,0 +1,1267 @@
+import { Theme, ThemeMode } from "theme.slint";
+import { Search, SearchVariant } from "search.slint";
+export { LoadingIndicatorMotion } from "loading-indicator.slint";
+export { SearchFilter } from "search.slint";
+export { DateCalendar, CivilDate } from "date-picker.slint";
+import { DatePicker } from "date-picker.slint";
+export { DropdownFilter, DropdownResults } from "exposed-dropdown-menu.slint";
+import { ExposedDropdownMenu } from "exposed-dropdown-menu.slint";
+export { ButtonGroupModels } from "button-group.slint";
+export { ProgressGeometry, ProgressPaths } from "progress-indicator.slint";
+import { ProgressIndicator } from "progress-indicator.slint";
+import { TooltipButton, TooltipVariant } from "tooltip.slint";
+import { Snackbar } from "snackbar.slint";
+import { VerticalMenuButton } from "vertical-menu.slint";
+import "../dependencies/slint/internal/common/sharedfontique/Inter-VariableFont.ttf";
+import { NavigationRail } from "navigation-rail.slint";
+import { ScrollField } from "scroll-field.slint";
+import { GridView } from "grid-view.slint";
+import { Lists, ListEntry, ListVariant } from "lists.slint";
+import { ScrollView } from "scroll-view.slint";
+import { Scrollbar } from "scrollbar.slint";
+import { Card } from "card.slint";
+export { CoverLoader } from "cover-gallery.slint";
+import { CoverGallery } from "cover-gallery.slint";
+import { Checkbox } from "checkbox.slint";
+import { RadioButton } from "radio-button.slint";
+import { Slider, SliderVariant } from "slider.slint";
+import { SettingRow } from "setting-row.slint";
+import { Button } from "button.slint";
+import { ExtendedFab } from "extended-fab.slint";
+import { SplitButton } from "split-button.slint";
+import { ModalDialog } from "dialog.slint";
+import { TimePicker } from "time-picker.slint";
+import { SheetFrame } from "sheet-frame.slint";
+import { IconButton } from "icon-button.slint";
+import { FloatingActionButton } from "floating-action-button.slint";
+import { FabMenu } from "fab-menu.slint";
+import { StandardImage } from "image.slint";
+import { TextField } from "text-field.slint";
+
+export struct Settings {
+    background-music: bool,
+    sound-effects: bool,
+    notifications: bool,
+    developer-mode: bool,
+    profile-name: string,
+    email: bool,
+    sms: bool,
+    mono: bool,
+    volume: float,
+    balance: float,
+    range-start: float,
+    range-end: float,
+    timer-minutes: int,
+    timer-seconds: int,
+}
+
+component ChannelChoice inherits HorizontalLayout {
+    in property <string> label;
+    in property <bool> disabled;
+    in property <bool> checked;
+    in property <bool> indeterminate;
+    callback requested(bool);
+
+    control := Checkbox {
+        accessible-name: root.label == "All" ? "All channels" : root.label;
+        checked: root.checked;
+        indeterminate: root.indeterminate;
+        disabled: root.disabled;
+        checked-changed(next) => { root.requested(next); }
+    }
+    Text {
+        text: root.label;
+        font-size: 14px;
+        font-weight: 500;
+        color: root.disabled ? Theme.outline : Theme.on-surface;
+        vertical-alignment: center;
+        accessible-role: none;
+        TouchArea {
+            enabled: !root.disabled;
+            mouse-cursor: pointer;
+            clicked => { control.activate-from-label(); }
+        }
+    }
+}
+
+component AudioChoice inherits HorizontalLayout {
+    in property <string> label;
+    in property <bool> selected;
+    in property <bool> disabled;
+    callback choose();
+    forward-focus: option;
+    option := RadioButton {
+        selected: root.selected;
+        disabled: root.disabled;
+        accessible-name: root.label;
+        tab-stop: root.selected;
+        selected-changed(_) => { root.choose(); }
+    }
+    Text {
+        text: root.label;
+        font-size: 14px;
+        font-weight: 500;
+        color: root.disabled ? Theme.outline : Theme.on-surface;
+        vertical-alignment: center;
+        accessible-role: none;
+        TouchArea {
+            enabled: !root.disabled;
+            mouse-cursor: pointer;
+            clicked => { option.activate-from-label(); }
+        }
+    }
+}
+
+component SliderRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <bool> disabled;
+    in property <SliderVariant> variant: standard;
+    in property <float> value;
+    in property <float> start-value;
+    in property <float> end-value;
+    callback value-changed(float);
+    callback range-changed(float, float);
+
+    height: 48px;
+    Text {
+        width: 68px;
+        text: root.label;
+        color: root.disabled ? Theme.outline : Theme.on-surface;
+        vertical-alignment: center;
+        font-size: 16px;
+    }
+    Slider {
+        accessible-name: root.label;
+        width: 164px;
+        steps: 9;
+        variant: root.variant;
+        minimum: root.variant == SliderVariant.centered ? -50 : 0;
+        maximum: root.variant == SliderVariant.centered ? 50 : 100;
+        value: root.value;
+        start-value: root.start-value;
+        end-value: root.end-value;
+        disabled: root.disabled;
+        value-changed(next) => { root.value-changed(next); }
+        range-changed(a, b) => { root.range-changed(a, b); }
+    }
+    Text {
+        width: 48px;
+        text: root.variant == SliderVariant.range ? round(root.start-value) + "–" + round(root.end-value)
+            : round(root.value) + (root.variant == SliderVariant.standard ? "%" : "");
+        color: root.disabled ? Theme.outline : Theme.on-surface;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        font-size: root.variant == SliderVariant.range ? 12px : 14px;
+    }
+}
+
+component ChannelChoices inherits Rectangle {
+    in property <bool> email;
+    in property <bool> sms;
+    in property <bool> disabled;
+    callback channels-changed(bool, bool);
+    height: 48px;
+    background: Theme.surface-container;
+    border-radius: 8px;
+    HorizontalLayout {
+        padding-left: 4px;
+        padding-right: 12px;
+        alignment: space-between;
+        ChannelChoice {
+            label: "All";
+            checked: root.email && root.sms;
+            indeterminate: root.email != root.sms;
+            disabled: root.disabled;
+            requested(next) => { root.channels-changed(next, next); }
+        }
+        ChannelChoice {
+            label: "Email";
+            checked: root.email;
+            disabled: root.disabled;
+            requested(next) => { root.channels-changed(next, root.sms); }
+        }
+        ChannelChoice {
+            label: "SMS";
+            checked: root.sms;
+            disabled: root.disabled;
+            requested(next) => { root.channels-changed(root.email, next); }
+        }
+    }
+}
+
+component StateColumn inherits VerticalLayout {
+    out property <length> action-y: actions.absolute-position.y;
+    private property <bool> bookmarked;
+    in property <int> timer-minutes;
+    in property <int> timer-seconds;
+    callback timer-changed(int, int);
+    in property <string> page;
+    in property <bool> mono;
+    in property <float> volume: 60;
+    in property <float> balance: -20;
+    in property <float> range-start: 20;
+    in property <float> range-end: 80;
+    callback balance-changed(float);
+    callback range-changed(float, float);
+    callback mono-changed(bool);
+    callback volume-changed(float);
+    in property <bool> disabled;
+    in property <string> profile-name;
+    callback name-changed(string);
+    in property <bool> email: true;
+    in property <bool> sms;
+    callback channels-changed(bool, bool);
+    callback save();
+    callback copied();
+
+    width: 280px;
+    spacing: 20px;
+    Text {
+        height: 20px;
+        text: root.disabled ? "Disabled" : "Enabled";
+        font-size: 14px;
+        font-weight: 600;
+        color: Theme.primary;
+        vertical-alignment: center;
+    }
+    if root.page != "audio": TextField {
+        label: "Profile name · Filled";
+        variant: filled;
+        placeholder: "Enter a name";
+        disabled: root.disabled;
+        value: root.profile-name;
+        value-changed(next) => { root.name-changed(next); }
+    }
+    if root.page != "audio": TextField {
+        label: "Profile name · Outlined";
+        variant: outlined;
+        placeholder: "Enter a name";
+        disabled: root.disabled;
+        value: root.profile-name;
+        value-changed(next) => { root.name-changed(next); }
+    }
+    if root.page != "audio": ChannelChoices {
+        email: root.email;
+        sms: root.sms;
+        disabled: root.disabled;
+        channels-changed(email, sms) => { root.channels-changed(email, sms); }
+    }
+    @children
+    if root.page != "profile": FocusScope {
+        height: 48px;
+        focus-on-tab-navigation: false;
+        focus-on-click: false;
+        enabled: !root.disabled;
+        accessible-role: radio-group;
+        accessible-label: "Audio mode";
+        key-pressed(event) => {
+            if event.text == Key.RightArrow || event.text == Key.DownArrow ||
+                event.text == Key.LeftArrow || event.text == Key.UpArrow {
+                if root.mono { stereo.focus(); } else { mono-option.focus(); }
+                root.mono-changed(!root.mono);
+                return accept;
+            }
+            return reject;
+        }
+        Rectangle {
+            background: Theme.surface-container;
+            border-radius: 8px;
+            HorizontalLayout {
+                padding-left: 4px;
+                stereo := AudioChoice {
+                    width: 138px;
+                    label: "Stereo";
+                    selected: !root.mono;
+                    disabled: root.disabled;
+                    choose => { root.mono-changed(false); }
+                }
+                mono-option := AudioChoice {
+                    label: "Mono";
+                    selected: root.mono;
+                    disabled: root.disabled;
+                    choose => { root.mono-changed(true); }
+                }
+            }
+        }
+    }
+    if root.page != "profile": VerticalLayout {
+        SliderRow {
+            label: "Volume";
+            disabled: root.disabled;
+            value: root.volume;
+            value-changed(next) => { root.volume-changed(next); }
+        }
+        SliderRow {
+            label: "Balance";
+            disabled: root.disabled;
+            variant: centered;
+            value: root.balance;
+            value-changed(next) => { root.balance-changed(next); }
+        }
+        SliderRow {
+            label: "Range";
+            disabled: root.disabled;
+            variant: range;
+            start-value: root.range-start;
+            end-value: root.range-end;
+            range-changed(a, b) => { root.range-changed(a, b); }
+        }
+    }
+    if root.page == "audio": VerticalLayout {
+        spacing: 8px;
+        Text { text: "Sleep timer"; color: Theme.on-surface; font-size: 14px; }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 12px;
+            VerticalLayout {
+                spacing: 4px;
+                ScrollField {
+                    size: medium;
+                    maximum: 999;
+                    value: root.timer-minutes;
+                    disabled: root.disabled;
+                    accessible-name: "Minutes";
+                    value-changed(next) => { root.timer-changed(next, root.timer-seconds); }
+                }
+                Text { text: "min"; horizontal-alignment: center; color: Theme.on-surface-variant; font-size: 14px; }
+            }
+            VerticalLayout {
+                spacing: 4px;
+                ScrollField {
+                    looping: true;
+                    min-digits: 2;
+                    value: root.timer-seconds;
+                    disabled: root.disabled;
+                    accessible-name: "Seconds";
+                    value-changed(next) => { root.timer-changed(root.timer-minutes, next); }
+                }
+                Text { text: "sec"; horizontal-alignment: center; color: Theme.on-surface-variant; font-size: 14px; }
+            }
+        }
+    }
+    actions := HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        if root.page == "audio": Rectangle { width: 112px; height: 40px; }
+        if root.page == "home": Button {
+            label: "Save Changes";
+            disabled: root.disabled;
+            activated => { root.save(); }
+        }
+        Rectangle {
+            width: 48px;
+            height: 40px;
+            link := TextInput {
+                visible: false;
+                accessible-role: none;
+                read-only: true;
+                text: "https://m3.material.io/components/icon-buttons/overview";
+            }
+            IconButton {
+                y: -4px;
+                label: "Copy link";
+                icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/link.svg");
+                color-option: standard;
+                disabled: root.disabled;
+                activated => { link.select-all(); link.copy(); root.copied(); }
+            }
+        }
+        Rectangle {
+            width: 48px;
+            height: 40px;
+            IconButton {
+                y: -4px;
+                label: "Bookmark settings";
+                variant: toggle;
+                color-option: tonal;
+                selected: root.disabled || root.bookmarked;
+                disabled: root.disabled;
+                selected-changed(next) => { root.bookmarked = next; }
+            }
+        }
+    }
+}
+
+component ThemePicker inherits Rectangle {
+    width: 258px;
+    height: 30px;
+    help := TooltipButton {
+        width: 40px;
+        height: 40px;
+        x: 0px;
+        y: -5px;
+        z: 1;
+        label: "About themes";
+        variant: rich;
+        title: "Appearance";
+        hint: "System follows your device. Choose Light or Dark to keep a fixed theme for this session.";
+        action-label: "Got it";
+        Rectangle {
+            border-radius: 20px;
+            background: help.hovered ? Theme.surface-container-high : transparent;
+            border-width: help.focused ? 2px : 0px;
+            border-color: Theme.primary;
+            Image {
+                width: 22px;
+                height: 22px;
+                source: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/info.svg");
+                colorize: Theme.on-surface-variant;
+                accessible-role: none;
+            }
+        }
+    }
+    Rectangle {
+        x: 48px;
+        width: 210px;
+        border-radius: 15px;
+        background: Theme.surface-container-high;
+        HorizontalLayout {
+            for choice in [
+                { label: "System", mode: ThemeMode.system, hint: "Follow the system theme" },
+                { label: "Light", mode: ThemeMode.light, hint: "Use light theme" },
+                { label: "Dark", mode: ThemeMode.dark, hint: "Use dark theme" }
+            ] : option := TooltipButton {
+                width: 70px;
+                selected: Theme.mode == choice.mode;
+                label: choice.label + " theme";
+                hint: choice.hint;
+                suppress-hint: help.open;
+                activated => { Theme.mode = choice.mode; }
+                Rectangle {
+                    border-radius: 15px;
+                    background: option.selected ? Theme.primary : option.hovered ? Theme.surface-container-highest : transparent;
+                    border-color: option.selected ? Theme.on-primary : Theme.primary;
+                    border-width: option.focused ? 2px : 0px;
+                    Text {
+                        text: choice.label;
+                        color: option.selected ? Theme.on-primary : Theme.on-surface-variant;
+                        font-size: 13px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+                }
+            }
+        }
+    }
+}
+
+component CoverGrid inherits VerticalLayout {
+    in-out property <[string]> choices: [];
+    private property <[image]> art: [
+        @image-url("../../../../skills/cross-framework-ui-components/assets/components/layout/carousel/alpine.svg"),
+        @image-url("../../../../skills/cross-framework-ui-components/assets/components/layout/carousel/dunes.svg"),
+        @image-url("../../../../skills/cross-framework-ui-components/assets/components/layout/carousel/coast.svg"),
+        @image-url("../../../../skills/cross-framework-ui-components/assets/components/layout/carousel/night.svg"),
+        @image-url("../../../../skills/cross-framework-ui-components/assets/components/layout/carousel/summit.svg")
+    ];
+    spacing: 8px;
+    Text { text: root.choices.length + " selected"; color: Theme.primary; font-size: 14px; }
+    grid := GridView {
+        height: 240px;
+        accessible-name: "Covers";
+        selection-mode: multiple;
+        selected-ids: root.choices;
+        selected-ids-changed(ids) => { root.choices = ids; }
+        item-count: 10000;
+        item-id(i) => { return "Cover " + (i + 1); }
+        item-label(i) => { return "Cover " + (i + 1); }
+        item-height: 112px;
+        custom-content: true;
+        for slot in grid.visible-count: Rectangle {
+            private property <int> index: grid.first-index + slot;
+            x: grid.cell-x(index);
+            y: grid.cell-y(index);
+            width: grid.cell-width;
+            height: grid.cell-height;
+            clip: true;
+            border-radius: 12px;
+            Image {
+                x: 6px; y: 6px;
+                width: parent.width - 12px;
+                height: 76px;
+                source: root.art[Math.mod(parent.index, root.art.length)];
+                image-fit: cover;
+            }
+            Text {
+                y: 82px; height: 30px;
+                text: grid.item-label(parent.index);
+                color: grid.selected(parent.index) ? Theme.on-secondary-container : Theme.on-surface;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                font-size: 14px;
+                font-weight: 500;
+            }
+        }
+    }
+}
+
+component ScrollDemo inherits VerticalLayout {
+    callback details(string);
+    private property <string> selected;
+    private property <bool> segmented;
+    private property <image> note: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/music-note.svg");
+    private property <image> info: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/info.svg");
+    private property <[ListEntry]> tracks: [
+        { id: "0", headline: "Blue hour", supporting-text: "Ambient", trailing-text: "3:42",
+          leading-icon: note, action-icon: info, action-label: "Blue hour details" },
+        { id: "1", headline: "Daybreak", supporting-text: "Acoustic", trailing-text: "2:54",
+          leading-icon: note, action-icon: info, action-label: "Daybreak details" },
+        { id: "2", headline: "Far from home", supporting-text: "Folk", trailing-text: "4:12",
+          leading-icon: note, action-icon: info, action-label: "Far from home details" },
+        { id: "3", headline: "First light", supporting-text: "Ambient", trailing-text: "4:05",
+          leading-icon: note, action-icon: info, action-label: "First light details" },
+        { id: "4", headline: "Low tide", supporting-text: "Piano", trailing-text: "3:20",
+          leading-icon: note, action-icon: info, action-label: "Low tide details" },
+        { id: "5", headline: "Night train", supporting-text: "Jazz", trailing-text: "5:06",
+          leading-icon: note, action-icon: info, action-label: "Night train details" },
+        { id: "6", headline: "Open sky", supporting-text: "Acoustic", trailing-text: "3:48",
+          leading-icon: note, action-icon: info, action-label: "Open sky details" },
+        { id: "7", headline: "Rainfall", supporting-text: "Piano", trailing-text: "2:56",
+          leading-icon: note, action-icon: info, action-label: "Rainfall details" },
+        { id: "8", headline: "Still water", supporting-text: "Ambient", trailing-text: "4:15",
+          leading-icon: note, action-icon: info, action-label: "Still water details" },
+        { id: "9", headline: "The crossing", supporting-text: "Folk", trailing-text: "3:31",
+          leading-icon: note, action-icon: info, action-label: "The crossing details" }
+    ];
+    spacing: 6px;
+    SettingRow {
+        label: "Segmented lists";
+        checked: root.segmented;
+        checked-changed(next) => { root.segmented = next; }
+    }
+    ScrollView {
+        height: 160px;
+        content-height: playlist.preferred-height;
+        accessible-name: "Playlist";
+        scrollbar-placement: reserved;
+        playlist := Lists {
+            y: 0px;
+            width: parent.width;
+            height: self.preferred-height;
+            variant: root.segmented ? ListVariant.segmented : ListVariant.standard;
+            items: root.tracks;
+            selected-id: root.selected;
+            item-activated(id) => { root.selected = id; }
+            action-activated(id) => {
+                let track = root.tracks[id.to-float()];
+                root.details(track.headline + " · " + track.supporting-text + " · " + track.trailing-text);
+            }
+        }
+    }
+    Text { text: "Mixes"; color: Theme.on-surface; font-size: 14px; }
+    ScrollView {
+        height: 88px;
+        content-width: 664px;
+        direction: horizontal;
+        accessible-name: "Mixes";
+        scrollbar-placement: reserved;
+        for mix[i] in ["Focus", "Chill", "Drive", "Relax", "Jazz", "Piano", "Sleep"]: Rectangle {
+            x: i * 96px;
+            width: 88px;
+            height: 64px;
+            border-radius: 16px;
+            background: mod(i, 2) == 0 ? Theme.primary-container : Theme.tertiary-container;
+            Text {
+                text: mix;
+                font-size: 14px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                color: mod(i, 2) == 0 ? Theme.on-primary-container : Theme.on-tertiary-container;
+            }
+        }
+    }
+    Text { text: "Disabled"; color: Theme.on-surface-variant; font-size: 14px; }
+    Scrollbar { width: parent.width; orientation: horizontal; disabled: true; position: 0.4; }
+}
+
+component ProgressDemo inherits VerticalLayout {
+    private property <float> percent: 65;
+    private property <bool> unknown;
+    private property <bool> wave: true;
+    spacing: 10px;
+    Text {
+        text: root.unknown ? "Downloading covers" : "Downloading covers   " + round(root.percent) + "%";
+        color: Theme.on-surface;
+        font-size: 16px;
+    }
+    ProgressIndicator {
+        accessible-name: "Downloading covers";
+        progress: root.percent / 100;
+        indeterminate: root.unknown;
+        wavy: root.wave;
+    }
+    HorizontalLayout {
+        spacing: 16px;
+        ProgressIndicator {
+            variant: circular;
+            accessible-name: "Syncing settings";
+            progress: root.percent / 100;
+            indeterminate: root.unknown;
+            wavy: root.wave;
+        }
+        Text {
+            text: "Syncing settings";
+            font-size: 16px;
+            color: Theme.on-surface;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+    }
+    Slider {
+        accessible-name: "Demo progress";
+        value: root.percent;
+        disabled: root.unknown;
+        value-changed(next) => { root.percent = next; }
+    }
+    SettingRow {
+        label: "Indeterminate";
+        checked: root.unknown;
+        checked-changed(next) => { root.unknown = next; }
+    }
+    SettingRow {
+        label: "Wavy track";
+        checked: root.wave;
+        checked-changed(next) => { root.wave = next; }
+    }
+}
+
+component DemoSection inherits Rectangle {
+    in property <string> heading;
+    background: Theme.surface-container-low;
+    border-radius: 20px;
+    height: body.preferred-height;
+    body := VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        Text {
+            text: root.heading;
+            color: Theme.on-surface;
+            font-size: 20px;
+            font-weight: 500;
+        }
+        @children
+    }
+}
+
+export component MainWindow inherits Window {
+    in-out property <ThemeMode> theme-mode <=> Theme.mode;
+    in-out property <Settings> settings: defaults;
+    private property <Settings> defaults: {
+        timer-minutes: 0,
+        timer-seconds: 0,
+        background-music: true,
+        sound-effects: true,
+        notifications: false,
+        developer-mode: false,
+        profile-name: "Player 1",
+        email: true,
+        sms: false,
+        mono: false,
+        volume: 60,
+        balance: -20,
+        range-start: 20,
+        range-end: 80,
+    };
+    callback save-changes(Settings);
+    private property <string> notice;
+    function notify(message: string) {
+        root.notice = message;
+        snackbar.restart();
+    }
+    function save() {
+        root.save-changes(root.settings);
+        root.notify("Settings saved");
+    }
+
+    title: "Example Project";
+    in-out property <string> page: "home";
+    private property <float> page-opacity: 1;
+    private property <bool> fading;
+    animate page-opacity { duration: 160ms; easing: ease-out; enabled: fading; }
+    private property <bool> demos: page == "demos";
+    changed page => {
+        self.time-open = false;
+        self.sheet-open = false;
+        self.quick-actions-open = false;
+        self.selected-covers = [];
+        self.fading = false;
+        self.page-opacity = 0;
+        self.fading = true;
+        self.page-opacity = 1;
+    }
+    in-out property <bool> rail-expanded;
+    min-width: 760px;
+    preferred-width: 896px;
+    max-width: 896px;
+    init => { self.width = 896px; }
+    height: 912px;
+    in-out property <string> search-query;
+    in property <bool> search-scrim;
+    in-out property <bool> global-search: true;
+    out property <bool> search-expanded: search.expanded;
+    out property <int> match-count: search.results.length;
+    background: Theme.surface;
+    default-font-family: "Inter";
+
+    // Catch unhandled presses behind the panel without adding a Tab stop.
+    FocusScope {
+        focus-on-tab-navigation: false;
+    }
+
+    panel := Card {
+        visible: !root.demos;
+        width: 632px;
+        x: (parent.width + rail.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        corner-radius: 16px;
+        inset: 24px;
+        gap: 24px;
+
+        HorizontalLayout {
+            z: 2;
+            height: 30px;
+            spacing: 10px;
+            StandardImage {
+                width: 30px;
+                height: 30px;
+                source: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/settings.svg");
+                tint: Theme.on-surface;
+                alt-text: "";
+            }
+            Text {
+                text: root.title;
+                font-size: 24px;
+                font-weight: 600;
+                vertical-alignment: center;
+                color: Theme.on-surface;
+                horizontal-stretch: 1;
+            }
+            menu-anchor := Rectangle { width: 40px; }
+            theme-anchor := Rectangle { width: 258px; }
+        }
+        search-anchor := Rectangle { height: 56px; }
+        if root.page == "profile": CoverGallery {
+            refreshed(ok) => { root.notify(ok ? "Covers refreshed" : "Could not refresh covers"); }
+        }
+        HorizontalLayout {
+            opacity: root.page-opacity;
+            spacing: 24px;
+            active-column := StateColumn {
+                page: root.page;
+                timer-minutes: root.settings.timer-minutes;
+                timer-seconds: root.settings.timer-seconds;
+                timer-changed(minutes, seconds) => {
+                    root.settings.timer-minutes = minutes;
+                    root.settings.timer-seconds = seconds;
+                }
+                mono: root.settings.mono;
+                mono-changed(next) => { root.settings.mono = next; }
+                balance: root.settings.balance;
+                balance-changed(next) => { root.settings.balance = next; }
+                range-start: root.settings.range-start;
+                range-end: root.settings.range-end;
+                range-changed(a, b) => {
+                    root.settings.range-start = a;
+                    root.settings.range-end = b;
+                }
+                volume: root.settings.volume;
+                volume-changed(next) => { root.settings.volume = next; }
+                profile-name: root.settings.profile-name;
+                name-changed(next) => { root.settings.profile-name = next; }
+                email: root.settings.email;
+                sms: root.settings.sms;
+                channels-changed(email, sms) => {
+                    root.settings.email = email;
+                    root.settings.sms = sms;
+                }
+                save => { root.save(); }
+                copied => { root.notify("Link copied"); }
+                if root.page == "home": SettingRow {
+                    label: "Background Music";
+                    checked: root.settings.background-music;
+                    checked-changed(value) => { root.settings.background-music = value; }
+                }
+                if root.page == "home": SettingRow {
+                    label: "Sound Effects";
+                    checked: root.settings.sound-effects;
+                    checked-changed(value) => { root.settings.sound-effects = value; }
+                }
+                if root.page == "home": SettingRow {
+                    label: "Notifications";
+                    checked: root.settings.notifications;
+                    checked-changed(value) => { root.settings.notifications = value; }
+                }
+            }
+            disabled-column := StateColumn {
+                page: root.page;
+                disabled: true;
+                profile-name: root.settings.profile-name;
+                if root.page == "home": SettingRow { label: "Auto Save"; checked: true; disabled: true; }
+                if root.page == "home": SettingRow { label: "Cloud Sync"; checked: false; disabled: true; }
+                if root.page == "home": SettingRow {
+                    label: "Developer Mode";
+                    checked: root.settings.developer-mode;
+                    disabled: true;
+                }
+            }
+        }
+    }
+
+    // Anchor the menu at window level so it can open above the action row.
+    if root.page == "audio": SplitButton {
+        x: active-column.absolute-position.x;
+        y: active-column.action-y;
+        window-width: root.width;
+        window-height: root.height;
+        activated => { root.save(); }
+        item-activated(id) => {
+            root.save();
+            root.search-query = "";
+            root.global-search = id == "home";
+            root.page = id;
+        }
+    }
+    if root.page == "audio": SplitButton {
+        x: disabled-column.absolute-position.x;
+        y: disabled-column.action-y;
+        disabled: true;
+        window-width: root.width;
+        window-height: root.height;
+    }
+
+    // Keep the viewport scrim and dropdown outside the card's rounded clip.
+    search := Search {
+        visible: !root.demos;
+        show-scrim: root.search-scrim;
+        window-width: root.width;
+        window-height: root.height;
+        width: root.global-search ? search-anchor.width : min(search-anchor.width, 360px);
+        x: search-anchor.absolute-position.x + (search-anchor.width - self.width) / 2;
+        y: search-anchor.absolute-position.y;
+        z: root.search-scrim && self.expanded ? 2 : 0;
+        variant: root.global-search ? SearchVariant.app-bar : SearchVariant.bar;
+        placeholder: root.global-search ? "Search all settings" : "Search this page";
+        trailing-icon: root.global-search
+            ? @image-url("../../../../skills/cross-framework-ui-components/assets/icons/tune.svg")
+            : @image-url("../../../../skills/cross-framework-ui-components/assets/icons/globe.svg");
+        trailing-label: root.global-search ? "Search this page" : "Search all settings";
+        query: root.search-query;
+        suggestions: root.global-search
+            ? ["Profile name", "Email", "SMS", "Audio mode", "Volume", "Balance", "Range", "Sleep timer",
+               "Background Music", "Sound Effects", "Notifications", "Auto Save", "Cloud Sync", "Developer Mode"]
+            : root.page == "profile" ? ["Profile name", "Email", "SMS"]
+            : root.page == "audio" ? ["Audio mode", "Volume", "Balance", "Range", "Sleep timer"]
+            : ["Background Music", "Sound Effects", "Notifications", "Auto Save", "Cloud Sync", "Developer Mode"];
+        query-changed(next) => { root.search-query = next; }
+        trailing-activated => {
+            root.global-search = !root.global-search;
+            root.search-query = "";
+        }
+        submitted(value) => {
+            if self.results.length > 0 {
+                let phrase = value == root.search-query ? self.results[0] : value;
+                root.search-query = phrase;
+                root.page = phrase == "Profile name" || phrase == "Email" || phrase == "SMS" ? "profile"
+                    : phrase == "Audio mode" || phrase == "Volume" || phrase == "Balance" ||
+                      phrase == "Range" || phrase == "Sleep timer" ? "audio" : "home";
+            }
+        }
+    }
+
+    // Let the theme tooltip overlap a collapsed search field.
+    ThemePicker {
+        visible: !root.demos;
+        x: theme-anchor.absolute-position.x;
+        y: theme-anchor.absolute-position.y;
+        z: 1;
+    }
+
+    rail := NavigationRail {
+        x: 0px;
+        height: parent.height;
+        selected-id: root.page;
+        expanded: root.rail-expanded;
+        selected-id-changed(next) => {
+            root.search-query = "";
+            root.global-search = next == "home";
+            root.page = next;
+        }
+        expanded-changed(next) => { root.rail-expanded = next; }
+    }
+
+    project-actions := VerticalMenuButton {
+        visible: !root.demos;
+        items: [
+            { id: "save", label: "Save changes", icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/check.svg"), disabled: false, divider-before: false },
+            { id: "copy", label: "Save a copy", icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/restore.svg"), disabled: true, divider-before: false },
+            { id: "edit", label: "Edit profile", icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/person.svg"), disabled: false, divider-before: false },
+            { id: "demos", label: "Demos", icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/widgets.svg"), disabled: false, divider-before: false },
+            { id: "reset", label: "Reset settings", icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/settings.svg"), disabled: false, divider-before: true },
+        ];
+        x: menu-anchor.absolute-position.x;
+        y: menu-anchor.absolute-position.y - 5px;
+        window-width: root.width;
+        window-height: root.height;
+        item-activated(id) => { root.project-action(id); }
+    }
+    function project-action(id: string) {
+        if id == "save" { root.save(); }
+        if id == "demos" {
+            root.page = "demos";
+            root.search-query = "";
+            root.global-search = false;
+        }
+        if id == "reset" || id == "edit" {
+            root.draft = root.settings;
+            root.task = id;
+        }
+    }
+    out property <bool> quick-actions-open;
+    private property <bool> from-quick-actions;
+    private property <length> fab-bottom: root.notice == "" ? 16px : 80px;
+    quick-actions := FabMenu {
+        z: 2;
+        width: root.width;
+        height: root.height;
+        shown: root.page == "audio";
+        bottom-inset: root.fab-bottom;
+        expanded: root.quick-actions-open;
+        expanded-changed(next) => { root.quick-actions-open = next; }
+        item-activated(id) => {
+            root.from-quick-actions = id == "edit";
+            root.project-action(id);
+        }
+    }
+
+    edit-profile := FloatingActionButton {
+        z: 2;
+        visible: root.page == "home";
+        shown: root.page == "home";
+        label: "Edit profile";
+        x: root.width - self.width - 16px;
+        y: root.height - self.height - root.fab-bottom;
+        animate y { duration: 250ms; easing: ease-out; }
+        activated => {
+            root.from-fab = true;
+            root.draft = root.settings;
+            root.task = "edit";
+        }
+    }
+    if root.page == "profile": ExtendedFab {
+        z: 2;
+        label: "Save changes";
+        x: root.width - self.width - 16px;
+        y: root.height - self.height - root.fab-bottom;
+        animate y { duration: 250ms; easing: ease-out; }
+        activated => { root.save(); }
+    }
+    snackbar := Snackbar {
+        z: 2;
+        // Leave the enabled column's controls clear on desktop.
+        width: root.width >= 852px ? 336px : root.width;
+        x: root.width - self.width;
+        open: root.notice != "";
+        message: root.notice;
+        dismissed => { root.notice = ""; }
+    }
+
+    private property <[string]> selected-covers: [];
+    private property <string> chosen-date;
+    out property <bool> sheet-open;
+    out property <bool> sheet-modal;
+    out property <bool> sheet-details;
+    if root.demos: Rectangle {
+        x: rail.width;
+        width: root.width - rail.width;
+        height: root.height;
+        opacity: root.page-opacity;
+        private property <bool> calendar-open;
+        ScrollView {
+            accessible-name: "Component demos";
+            disabled: parent.calendar-open;
+            content-height: columns.height;
+            columns := Rectangle {
+                x: 16px;
+                y: 0px;
+                width: parent.width - 32px;
+                height: max(dates.y + dates.height, times.y + times.height) + 16px;
+                private property <bool> stacked: self.width < 610px;
+                private property <length> column: stacked ? self.width : (self.width - 16px) / 2;
+                HorizontalLayout {
+                    y: 16px;
+                    height: 40px;
+                    spacing: 12px;
+                    Text {
+                        text: "Component demos";
+                        color: Theme.on-surface;
+                        font-size: 24px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    Button {
+                        label: "Edit profile";
+                        color-option: outlined;
+                        activated => { root.project-action("edit"); }
+                    }
+                    Button {
+                        label: "Sleep timer";
+                        color-option: outlined;
+                        activated => { root.page = "audio"; }
+                    }
+                }
+                covers := DemoSection {
+                    x: 0px; y: 72px;
+                    width: parent.column;
+                    heading: "Cover grid";
+                    CoverGrid { choices <=> root.selected-covers; }
+                }
+                sheets := DemoSection {
+                    x: 0px;
+                    y: dropdowns.y + dropdowns.height + 16px;
+                    width: parent.column;
+                    heading: "Sheets";
+                    Text {
+                        text: "Review your cover selection in a side or bottom sheet.";
+                        font-size: 14px;
+                        wrap: word-wrap;
+                        color: Theme.on-surface;
+                    }
+                    Button {
+                        label: "Open sheet";
+                        activated => {
+                            root.sheet-modal = false;
+                            root.sheet-details = false;
+                            root.sheet-open = true;
+                        }
+                    }
+                }
+                dates := DemoSection {
+                    x: 0px;
+                    y: sheets.y + sheets.height + 16px;
+                    width: parent.column;
+                    heading: "Date pickers";
+                    // Reserve three fields here. The calendars must be able to cover the whole window.
+                    date-fields := Rectangle { height: 3 * 56px + 2 * 12px; }
+                }
+                progress := DemoSection {
+                    x: parent.stacked ? 0px : parent.column + 16px;
+                    y: parent.stacked ? dates.y + dates.height + 16px : 72px;
+                    width: parent.column;
+                    heading: "Progress indicators";
+                    ProgressDemo { }
+                }
+                scrolling := DemoSection {
+                    x: progress.x;
+                    y: progress.y + progress.height + 16px;
+                    width: parent.column;
+                    heading: "Scroll views";
+                    ScrollDemo { details(text) => { root.notify(text); } }
+                }
+                times := DemoSection {
+                    x: progress.x;
+                    y: scrolling.y + scrolling.height + 16px;
+                    width: parent.column;
+                    heading: "Time pickers";
+                    SettingRow {
+                        label: "24-hour clock";
+                        checked: root.full-day;
+                        checked-changed(next) => { root.full-day = next; }
+                    }
+                    TimePicker {
+                        accessible-name: "Start time";
+                        format: root.full-day ? twenty-four-hour : twelve-hour;
+                        hour: root.start-hour;
+                        minute: root.start-minute;
+                        time-changed(h, m) => { root.start-hour = h; root.start-minute = m; }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        Button {
+                            label: "Open dial";
+                            activated => {
+                                root.draft-hour = root.start-hour;
+                                root.draft-minute = root.start-minute;
+                                root.time-open = true;
+                            }
+                        }
+                    }
+                    Text { text: "Numeric input · disabled"; font-size: 14px; color: Theme.on-surface; }
+                    TimePicker {
+                        accessible-name: "Disabled time";
+                        variant: input;
+                        format: root.full-day ? twenty-four-hour : twelve-hour;
+                        hour: root.start-hour;
+                        minute: root.start-minute;
+                        disabled: true;
+                    }
+                }
+                dropdowns := DemoSection {
+                    x: 0px;
+                    y: covers.y + covers.height + 16px;
+                    width: parent.column;
+                    heading: "Dropdown menus";
+                    Rectangle {
+                        height: 156px;
+                        private property <string> size-id: "medium";
+                        private property <string> city-id: "taipei";
+                        ExposedDropdownMenu {
+                            y: 12px;
+                            z: self.expanded ? 2 : 1;
+                            label: "Size";
+                            window-width: root.width;
+                            window-height: root.height;
+                            items: [{ id: "small", label: "Small" }, { id: "medium", label: "Medium" }, { id: "large", label: "Large" }];
+                            selected-id: parent.size-id;
+                            selected-id-changed(id) => { parent.size-id = id; }
+                        }
+                        ExposedDropdownMenu {
+                            y: 92px;
+                            label: "City";
+                            mode: editable;
+                            window-width: root.width;
+                            window-height: root.height;
+                            items: [
+                                { id: "london", label: "London" }, { id: "new_york", label: "New York" },
+                                { id: "paris", label: "Paris" }, { id: "taipei", label: "Taipei" }, { id: "tokyo", label: "Tokyo" }
+                            ];
+                            selected-id: parent.city-id;
+                            selected-id-changed(id) => { parent.city-id = id; }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Track the scrolled card while keeping popups outside the clipped viewport.
+        for caption[i] in ["Docked", "Modal", "Modal input"]: DatePicker {
+            z: self.open ? 2 : 1;
+            width: date-fields.width;
+            x: date-fields.absolute-position.x - parent.absolute-position.x;
+            y: date-fields.absolute-position.y + i * (self.height + 12px);
+            window-width: root.width;
+            window-height: root.height;
+            variant: i == 0 ? docked : i == 1 ? modal : modal-input;
+            label: caption;
+            selected-date: root.chosen-date;
+            selected-date-changed(value) => { root.chosen-date = value; }
+            changed open => { parent.calendar-open = self.open; }
+        }
+    }
+    private property <bool> full-day;
+    private property <int> start-hour: 9;
+    private property <int> start-minute: 30;
+    private property <int> draft-hour;
+    private property <int> draft-minute;
+    out property <bool> time-open;
+    if root.time-open: ModalDialog {
+        z: 6;
+        width: root.width;
+        height: root.height;
+        open: true;
+        title: "Select time";
+        dialog-width: 592px;
+        confirm-label: "OK";
+        confirm-disabled: !clock.valid;
+        dismissed => { root.time-open = false; }
+        confirmed => {
+            root.start-hour = root.draft-hour;
+            root.start-minute = root.draft-minute;
+            root.time-open = false;
+        }
+        clock := TimePicker {
+            variant: dial;
+            orientation: horizontal;
+            format: root.full-day ? twenty-four-hour : twelve-hour;
+            hour: root.draft-hour;
+            minute: root.draft-minute;
+            time-changed(h, m) => { root.draft-hour = h; root.draft-minute = m; }
+        }
+    }
+    SheetFrame {
+        bottom: root.width < 840px;
+        z: 3;
+        width: root.width;
+        height: root.height;
+        open: root.sheet-open;
+        variant: root.sheet-modal ? modal : standard;
+        title: root.sheet-details ? "Selected covers" : "Cover selection";
+        show-back: root.sheet-details;
+        action-label: root.sheet-modal ? "Show alongside" : "Focus mode";
+        action-activated => { root.sheet-modal = !root.sheet-modal; }
+        back-requested => { root.sheet-details = false; }
+        dismissed => { root.sheet-open = false; }
+        if !root.sheet-details: Text {
+            text: root.selected-covers.length + " selected";
+            color: Theme.on-surface;
+        }
+        if !root.sheet-details: Button {
+            label: "View details";
+            color-option: outlined;
+            activated => { root.sheet-details = true; }
+        }
+        if root.sheet-details && root.selected-covers.length == 0: Text {
+            text: "Select covers in the grid to see them here.";
+            color: Theme.on-surface;
+            wrap: word-wrap;
+        }
+        for name in root.sheet-details ? root.selected-covers : []: Text {
+            text: name;
+            color: Theme.on-surface;
+        }
+    }
+
+    private property <string> task;
+    private property <bool> from-fab;
+    private property <Settings> draft;
+    out property <bool> dialog-open: task != "";
+    function close-dialog() {
+        root.task = "";
+        if root.from-fab { edit-profile.focus(); }
+        else if root.from-quick-actions { quick-actions.focus(); }
+        else if !root.demos { project-actions.focus(); }
+        root.from-quick-actions = false;
+        root.from-fab = false;
+    }
+    ModalDialog {
+        z: 4;
+        width: root.width;
+        height: root.height;
+        open: root.dialog-open;
+        private property <bool> editing: root.task == "edit";
+        variant: editing ? full-screen : basic;
+        title: editing ? "Edit profile" : "Reset settings?";
+        text: editing ? "Choose a display name and how you’d like to receive notifications."
+                      : "All settings will return to their defaults. You’ll lose any unsaved changes.";
+        dismiss-label: editing ? "Close" : "Cancel";
+        confirm-label: editing ? "Apply" : "Reset";
+        confirm-disabled: editing && root.draft.profile-name == "";
+        dismissed => { root.close-dialog(); }
+        confirmed => {
+            if self.editing {
+                root.settings.profile-name = root.draft.profile-name;
+                root.settings.email = root.draft.email;
+                root.settings.sms = root.draft.sms;
+            } else { root.settings = root.defaults; }
+            root.close-dialog();
+        }
+        if root.task == "edit": VerticalLayout {
+            spacing: 16px;
+            TextField {
+                label: "Profile name";
+                value: root.draft.profile-name;
+                value-changed(next) => { root.draft.profile-name = next; }
+            }
+            ChannelChoices {
+                email: root.draft.email;
+                sms: root.draft.sms;
+                channels-changed(email, sms) => {
+                    root.draft.email = email;
+                    root.draft.sms = sms;
+                }
+            }
+        }
+    }
+}

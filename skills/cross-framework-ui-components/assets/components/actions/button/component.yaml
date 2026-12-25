@@ -1,0 +1,414 @@
+# Material 3 buttons perform an action or request a controlled selection change.
+schema_version: "1.3.0"  # Use the portable component DSL.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Shared Material color roles.
+theme: "@/styles/themes/light.yaml"  # Default when the host has no preference.
+
+component:  # Registry metadata for a single text action.
+  name: Button  # Public PascalCase name for reusable component references.
+  description: A labeled action or toggle with five Material 3 color options.  # Purpose used during discovery.
+  version: "1.1.0"  # Track public contract changes independently of the DSL.
+  category: actions  # Match the directory that groups action controls.
+  tags:  # Include common terms a user might use to request an action.
+    - button  # Find a conventional labeled push button.
+    - submit  # Match requests for a form submission control.
+    - confirm  # Match requests for a confirmation action.
+
+    - toggle  # Selection control.
+    - elevated  # Raised action.
+    - filled  # Primary action.
+    - tonal  # Secondary action.
+    - outlined  # Bordered action.
+    - text  # Low emphasis.
+
+tokens:  # Paired Material 3 roles.
+  primary: { type: color, value: $color_primary, description: Primary fill or text. }  # Themed color.
+  on_primary: { type: color, value: $color_on_primary, description: Ink on primary. }  # Themed color.
+  secondary: { type: color, value: $color_secondary, description: Selected tonal fill. }  # Themed color.
+  on_secondary: { type: color, value: $color_on_secondary, description: Selected tonal ink. }  # Themed color.
+  secondary_container: { type: color, value: $color_secondary_container, description: Tonal fill. }  # Themed color.
+  on_secondary_container: { type: color, value: $color_on_secondary_container, description: Tonal ink. }  # Themed color.
+  surface_container_low: { type: color, value: $color_surface_container_low, description: Elevated fill. }  # Themed color.
+  surface_container: { type: color, value: $color_surface_container, description: Unselected filled toggle. }  # Themed color.
+  on_surface: { type: color, value: $color_on_surface, description: Disabled content. }  # Themed color.
+  on_surface_variant: { type: color, value: $color_on_surface_variant, description: Neutral label. }  # Themed color.
+  outline_variant: { type: color, value: $color_outline_variant, description: Thin stroke. }  # Themed color.
+  inverse_surface: { type: color, value: $color_inverse_surface, description: Selected outlined fill. }  # Themed color.
+  inverse_on_surface: { type: color, value: $color_inverse_on_surface, description: Selected outlined ink. }  # Themed color.
+
+properties:  # Selection is owned by the consumer.
+  variant: { type: enum, enum_values: [default, toggle], default: default, required: false, description: Perform an action or toggle selection. }  # Interaction mode.
+  color: { type: enum, enum_values: [elevated, filled, tonal, outlined, text], default: filled, required: false, description: Select a Material 3 color treatment. }  # Independent of mode.
+  selected: { type: boolean, default: false, required: false, description: Accepted selection for a toggle. }  # Ignored by default actions.
+  label:  # Use a single source for the visual and accessible action name.
+    type: string  # Accept plain text without platform-specific markup.
+    required: false  # Permit a default confirmation action.
+    default: Confirm  # Provide a meaningful label when omitted.
+    description: Visible action text and accessible name.  # Supply a nonempty localized label.
+  disabled:  # Block interaction without removing the button from the layout.
+    type: boolean  # Accept only explicit true or false values.
+    required: false  # A caller may omit this flag for a normal action.
+    default: false  # Enable activation by default.
+    description: Prevents activation and removes the button from keyboard focus.  # Public behavior.
+
+slots: {}  # The single label is the only button content in this version.
+state:  # Store transient visual feedback independently of the action.
+  hovered:  # Track whether the pointer is inside the button.
+    type: boolean  # Represent this visual condition as a single flag.
+    default: false  # Mount without hovered feedback.
+    description: Whether the pointer is inside the button.  # Private presentation state.
+  pressed:  # Track whether the pointer is held down on the button.
+    type: boolean  # Represent this visual condition as a single flag.
+    default: false  # Mount without pressed feedback.
+    description: Whether the pointer is held down on the button.  # Private presentation state.
+  focused:  # Track whether the button owns keyboard focus.
+    type: boolean  # Represent this visual condition as a single flag.
+    default: false  # Mount without focused feedback.
+    description: Whether the button owns keyboard focus.  # Private presentation state.
+events:  # Report user intent without implementing application logic.
+  activated:  # Expose a single notification for all supported input modalities.
+    description: Fires once for each permitted activation.  # Never emit on raw pointer release.
+    payload: {}  # Default actions only.
+  selected_changed:  # Toggle buttons only.
+    description: Request the opposite selection without committing it.  # Consumer may reject it.
+    payload:  # One proposed value.
+      selected: { type: boolean, required: true, description: Requested selection. }  # Next state.
+
+structure:  # Center a label on a rounded interactive surface.
+  id: button  # Target all input handlers at this single logical control.
+  kind: container  # Paint the borderless action surface.
+  enabled:  # Keep native interaction consistent with the disabled input.
+    op: not  # Enable the root only when disabled is false.
+    args:  # Negation takes exactly one boolean operand.
+      - ref: properties.disabled  # Read the consumer's flag without modifying it.
+  layout:  # Size to the label while preserving a minimum target size.
+    mode: row  # Lay out the label along the horizontal axis.
+    width: auto  # Size to the caption and horizontal padding.
+    min_width: 88  # Keep short labels easy to activate.
+    height: 40  # Fix the outer height in logical pixels.
+    justify: center  # Center short labels horizontally inside the minimum width.
+    align: center  # Align the line box to the vertical midpoint.
+    padding:  # Center the twenty-pixel line box with a constant inset.
+      top: 10  # Inset the caption from the top.
+      right: 16  # Leave room after the label.
+      bottom: 10  # Balance the top inset.
+      left: 16  # Balance the right inset.
+  style:  # The surface and feedback share the same shape.
+    cursor: pointer  # Only when enabled.
+    corner_radius: &radius  # Morph from round to square on selection and tighten on press.
+      op: if  # Press takes precedence.
+      args:  # Ignore a stale press when disabled.
+        - { op: and, args: [{ ref: state.pressed }, { op: not, args: [{ ref: properties.disabled }] }] }  # Enabled press.
+        - 8  # Pressed.
+        - op: if  # Selected toggles rest with a smaller radius.
+          args:  # Default actions ignore selected.
+            - &selected { op: and, args: [&toggle { op: eq, args: [{ ref: properties.variant }, toggle] }, { ref: properties.selected }] }  # Actual selection.
+            - 12  # Selected.
+            - 20  # Round.
+  children:  # Paint behind the label without changing intrinsic width.
+    - id: surface  # Base fill and optional stroke.
+      kind: container  # Match the outer bounds.
+      layout: &cover { position: absolute, width: fill, height: fill, anchor_x: start, anchor_y: start }  # Behind content.
+      style:  # Filled is the base color.
+        background_color: &primary { ref: tokens.primary }  # Primary action.
+        corner_radius: *radius  # Match the host.
+        border_width: 0  # Only outlined adds a stroke.
+      accessibility: &decorative { role: none, hidden: true }  # No separate target.
+    - id: feedback  # State layer.
+      kind: container  # Color follows the caption.
+      layout: *cover  # Cover the button.
+      style:  # Blend foreground over the surface.
+        background_color: &on_primary { ref: tokens.on_primary }  # Base label color.
+        corner_radius: *radius  # Match the host.
+        opacity: 0  # Transparent at rest.
+      accessibility: *decorative  # Visual only.
+    - id: caption  # Identify the rendered text for acceptance checks.
+      kind: text  # Use native text rendering for the localized label.
+      text:  # Resolve the caption from the public API.
+        ref: properties.label  # Display the complete label subject to clipping.
+      style:  # Constrain text appearance independently of the surface.
+        typography:  # Use the same font metrics on all platforms.
+          font_family: Inter  # Report a substitution if this face is unavailable.
+          font_size: 14  # Set the glyph size in logical pixels.
+          font_weight: 500  # Material label large.
+          line_height: 20  # Reserve one twenty-pixel line.
+          color: *on_primary  # Contrast with the primary surface.
+          horizontal_align: center  # Center glyphs in the available line box.
+          vertical_align: center  # Center glyphs vertically within the line.
+          wrap: false  # Maintain a single line under width constraints.
+          overflow: ellipsis  # Signal truncation when the host constrains width.
+      accessibility:  # Expose the label through the parent only.
+        hidden: true  # Avoid a duplicate announcement of the text.
+
+variants:  # Color and interaction mode are independent.
+  - name: toggle  # Checkable semantics.
+    description: Expose the current selection on the button.  # Maps to a pressed state.
+    when: *toggle  # Default actions are never checkable.
+    priority: 1  # Before paint.
+    overrides:  # Keep the button role.
+      - { target: button, accessibility: { checked: { ref: properties.selected } } }  # Host selection.
+  - name: elevated  # Raised surface.
+    description: Raise the surface and use primary ink.  # Selected uses the primary fill.
+    when: { op: and, args: [{ op: eq, args: [{ ref: properties.color }, elevated] }, { op: not, args: [{ ref: properties.disabled }] }] }  # Flat when disabled.
+    priority: 5  # Base paint.
+    overrides:  # Use level one.
+      - target: surface  # Shadow behind the fill.
+        style: { background_color: { op: if, args: [*selected, *primary, { ref: tokens.surface_container_low }] }, shadow: { color: "#00000033", offset_x: 0, offset_y: 1, blur_radius: 3 } }  # Low elevation.
+      - { target: caption, style: { typography: { color: &raised_ink { op: if, args: [*selected, *on_primary, *primary] } } } }  # Contrast.
+      - { target: feedback, style: { background_color: *raised_ink } }  # Match text.
+  - name: filled  # Unselected toggle exception.
+    description: Use a neutral container until selected.  # Default actions retain primary.
+    when: { op: and, args: [{ op: eq, args: [{ ref: properties.color }, filled] }, *toggle, { op: not, args: [*selected] }] }  # Neutral toggle.
+    priority: 5  # Base paint.
+    overrides:  # Neutral pair.
+      - { target: surface, style: { background_color: { ref: tokens.surface_container } } }  # Container.
+      - { target: caption, style: { typography: { color: &neutral { ref: tokens.on_surface_variant } } } }  # Label.
+      - { target: feedback, style: { background_color: *neutral } }  # Match text.
+  - name: tonal  # Secondary emphasis.
+    description: Switch from secondary container to secondary on selection.  # Paired ink.
+    when: { op: eq, args: [{ ref: properties.color }, tonal] }  # Both modes.
+    priority: 5  # Base paint.
+    overrides:  # Secondary pair.
+      - { target: surface, style: { background_color: { op: if, args: [*selected, { ref: tokens.secondary }, { ref: tokens.secondary_container }] } } }  # Fill.
+      - { target: caption, style: { typography: { color: &tonal_ink { op: if, args: [*selected, { ref: tokens.on_secondary }, { ref: tokens.on_secondary_container }] } } } }  # Label.
+      - { target: feedback, style: { background_color: *tonal_ink } }  # Match text.
+  - name: outlined  # Bordered action.
+    description: Replace the thin outline with an inverse fill on selection.  # No shadow.
+    when: &outlined { op: eq, args: [{ ref: properties.color }, outlined] }  # Both modes.
+    priority: 5  # Base paint.
+    overrides:  # Inset stroke.
+      - target: surface  # Retain the same outer box.
+        style:  # Inverse pair or transparent fill.
+          background_color: { op: if, args: [*selected, { ref: tokens.inverse_surface }, "#00000000"] }  # Selected fill.
+          border_color: { ref: tokens.outline_variant }  # Low contrast stroke.
+          border_width: { op: if, args: [*selected, 0, 1] }  # Unselected stroke only.
+      - { target: caption, style: { typography: { color: &outline_ink { op: if, args: [*selected, { ref: tokens.inverse_on_surface }, *neutral] } } } }  # Label.
+      - { target: feedback, style: { background_color: *outline_ink } }  # Match text.
+  - name: text  # Low emphasis.
+    description: Show primary text and a tonal highlight when selected.  # No stroke.
+    when: &text { op: eq, args: [{ ref: properties.color }, text] }  # Both modes.
+    priority: 5  # Base paint.
+    overrides:  # Mark a selected text toggle without adding a border.
+      - { target: surface, style: { background_color: { op: if, args: [*selected, { ref: tokens.secondary_container }, "#00000000"] } } }  # Highlight.
+      - { target: caption, style: { typography: { color: &text_ink { op: if, args: [*selected, { ref: tokens.on_secondary_container }, *primary] } } } }  # Label.
+      - { target: feedback, style: { background_color: *text_ink } }  # Match text.
+  - name: hovered  # Pointer feedback.
+    description: Blend eight percent of the label color.  # Hover layer.
+    when: { ref: state.hovered }  # Pointer inside.
+    priority: 10  # Before press.
+    overrides:  # Layer only.
+      - { target: feedback, style: { opacity: 0.08 } }  # Hover.
+  - name: active  # Press or focus feedback.
+    description: Blend ten percent of the label color.  # Stronger feedback.
+    when: { op: or, args: [{ ref: state.pressed }, { ref: state.focused }] }  # Active.
+    priority: 20  # After hover.
+    overrides:  # Layer only.
+      - { target: feedback, style: { opacity: 0.1 } }  # Press or focus.
+  - name: disabled  # Inactive controls.
+    description: Suppress interaction and reduce contrast.  # No shadow or state layer.
+    when: { ref: properties.disabled }  # Host flag.
+    priority: 40  # Highest priority.
+    overrides:  # Keep the layout intact.
+      - { target: button, style: { cursor: not_allowed } }  # Unavailable.
+      - target: surface  # Muted fill or edge.
+        style:  # Use on-surface for all disabled elements.
+          background_color: { op: if, args: [{ op: or, args: [*outlined, *text] }, "#00000000", &disabled_ink { ref: tokens.on_surface }] }  # No text fill.
+          border_width: { op: if, args: [*outlined, 1, 0] }  # Retain outline.
+          border_color: *disabled_ink  # Muted edge.
+          opacity: 0.1  # Surface contrast.
+      - { target: feedback, style: { opacity: 0 } }  # No state layer.
+      - { target: caption, style: { opacity: 0.38, typography: { color: *disabled_ink } } }  # Disabled label.
+
+behavior:  # Separate visual input feedback from semantic activation.
+  state_management: controlled  # The caller owns selection.
+  interactions:  # Mutually exclusive activation paths.
+    - name: activate_button  # Default action.
+      description: Notify the consumer once.  # Ignore disabled activation.
+      trigger: &activate { type: activate, target: button }  # Semantic activation.
+      when: { op: and, args: [&enabled { op: not, args: [{ ref: properties.disabled }] }, { op: not, args: [*toggle] }] }  # Default only.
+      actions: [{ type: emit_event, event: activated, payload: {} }]  # One event.
+    - name: toggle_selection  # Controlled selection.
+      description: Propose the opposite value once.  # No local commit.
+      trigger: *activate  # Same activation paths.
+      when: { op: and, args: [*enabled, *toggle] }  # Enabled toggle.
+      actions: [{ type: emit_event, event: selected_changed, payload: { selected: { op: not, args: [{ ref: properties.selected }] } } }]  # One request.
+    - name: handle_pointer_enter  # Identify the pointer_enter response.
+      description: Show hover feedback on pointer entry.  # Visual feedback only.
+      trigger:  # Use a normalized input event.
+        type: pointer_enter  # Show hover feedback on pointer entry.
+        target: button  # Observe input on the root surface.
+      actions:  # Change only the relevant transient flags.
+        - type: set_state  # Update only private presentation state.
+          state: hovered  # Track whether the pointer is inside the button.
+          value: true  # Enable this feedback until the next relevant input.
+    - name: handle_pointer_leave  # Identify the pointer_leave response.
+      description: Remove hover and press feedback on exit.  # Visual feedback only.
+      trigger:  # Use a normalized input event.
+        type: pointer_leave  # Remove hover and press feedback on exit.
+        target: button  # Observe input on the root surface.
+      actions:  # Change only the relevant transient flags.
+        - type: set_state  # Update only private presentation state.
+          state: hovered  # Track whether the pointer is inside the button.
+          value: false  # Clear this feedback until the next relevant input.
+        - type: set_state  # Update only private presentation state.
+          state: pressed  # Track whether the pointer is held down on the button.
+          value: false  # Clear this feedback until the next relevant input.
+    - name: handle_pointer_down  # Identify the pointer_down response.
+      description: Show press feedback without emitting an action.  # Visual feedback only.
+      trigger:  # Use a normalized input event.
+        type: pointer_down  # Show press feedback without emitting an action.
+        target: button  # Observe input on the root surface.
+      actions:  # Change only the relevant transient flags.
+        - type: set_state  # Update only private presentation state.
+          state: pressed  # Track whether the pointer is held down on the button.
+          value: true  # Enable this feedback until the next relevant input.
+    - name: handle_pointer_up  # Identify the pointer_up response.
+      description: End press feedback without duplicating activation.  # Visual feedback only.
+      trigger:  # Use a normalized input event.
+        type: pointer_up  # End press feedback without duplicating activation.
+        target: button  # Observe input on the root surface.
+      actions:  # Change only the relevant transient flags.
+        - type: set_state  # Update only private presentation state.
+          state: pressed  # Track whether the pointer is held down on the button.
+          value: false  # Clear this feedback until the next relevant input.
+    - name: handle_cancel  # Identify the cancel response.
+      description: Clear press feedback when the gesture is cancelled.  # Visual feedback only.
+      trigger:  # Use a normalized input event.
+        type: cancel  # Clear press feedback when the gesture is cancelled.
+        target: button  # Observe input on the root surface.
+      actions:  # Change only the relevant transient flags.
+        - type: set_state  # Update only private presentation state.
+          state: pressed  # Track whether the pointer is held down on the button.
+          value: false  # Clear this feedback until the next relevant input.
+    - name: handle_focus_in  # Identify the focus_in response.
+      description: Record focus for state bindings.  # Track keyboard navigation.
+      trigger:  # Use a normalized input event.
+        type: focus_in  # Observe focus acquisition.
+        target: button  # Observe input on the root surface.
+      actions:  # Change only the relevant transient flags.
+        - type: set_state  # Update only private presentation state.
+          state: focused  # Track whether the button owns keyboard focus.
+          value: true  # Enable this feedback until the next relevant input.
+    - name: handle_focus_out  # Identify the focus_out response.
+      description: Clear focus and pressed state.  # Cancel transient input.
+      trigger:  # Use a normalized input event.
+        type: focus_out  # Observe focus loss.
+        target: button  # Observe input on the root surface.
+      actions:  # Change only the relevant transient flags.
+        - type: set_state  # Update only private presentation state.
+          state: focused  # Track whether the button owns keyboard focus.
+          value: false  # Clear this feedback until the next relevant input.
+        - type: set_state  # Update only private presentation state.
+          state: pressed  # Track whether the pointer is held down on the button.
+          value: false  # Clear this feedback until the next relevant input.
+
+animations:  # Match shape and layer timing.
+  - target: surface  # Animate the shape and fill.
+    properties: [style.corner_radius, style.background_color]  # Preserve layout.
+    duration_ms: 100  # Short transition.
+    easing: ease_out  # Decelerate.
+    respect_reduced_motion: true  # Snap on request.
+  - target: feedback  # Keep the state layer aligned.
+    properties: [style.corner_radius, style.opacity]  # Synchronize.
+    duration_ms: 100  # Short transition.
+    easing: ease_out  # Decelerate.
+    respect_reduced_motion: true  # Snap on request.
+responsive: []  # Intrinsic sizing handles ordinary changes in available width.
+accessibility:  # Provide one semantic button with a visible name.
+  role: button  # Expose native action semantics to assistive technology.
+  name:  # Keep the accessible name synchronized with visible text.
+    ref: properties.label  # Announce the full text even when visually truncated.
+  disabled:  # Communicate the same availability as the activation guard.
+    ref: properties.disabled  # Mirror the consumer's flag.
+  focusable:  # Exclude unavailable actions from keyboard navigation.
+    op: not  # Invert the disabled state for focus eligibility.
+    args:  # Provide the one flag that determines availability.
+      - ref: properties.disabled  # Read the current input before focus traversal.
+  tab_index: 0  # Use natural order when the control is focusable.
+
+acceptance:  # Check both activation and the appearance of the rendered button.
+  behavior:  # Test each interaction with a fresh component instance.
+    - name: enabled_activation  # Stable identifier for this activation scenario.
+      description: One activation must produce exactly one request.  # Observable outcome.
+      given:  # Initialize public inputs before delivering the activation.
+        properties.disabled: false  # Allow the control to handle activation.
+      when:  # Deliver one logical input regardless of native input modality.
+        - trigger:  # Model a single click, tap or keyboard activation.
+            type: activate  # Normalize all supported activation paths to one step.
+            target: button  # Send input to the interactive root.
+      expect:  # Verify the public event contract after that step.
+        - type: event  # Count notifications received by the consumer.
+          event: activated  # Inspect only this declared event.
+          count: 1  # Reject missing or duplicate notifications.
+    - name: toggle_request  # Controlled toggle.
+      description: Request selection without invoking the default action.  # Caller decides.
+      given: { properties.variant: toggle, properties.selected: false }  # Unselected.
+      when: [{ trigger: *activate }]  # One activation.
+      expect:  # One request without mutation.
+        - { type: event, event: selected_changed, count: 1, payload: { selected: true } }  # Proposed state.
+        - { type: event, event: activated, count: 0 }  # No default action.
+        - { type: value, ref: properties.selected, equals: false }  # Still unselected.
+    - name: disabled_activation  # Stable identifier for this activation scenario.
+      description: Disabled activation must produce no event.  # Observable outcome.
+      given:  # Initialize public inputs before delivering the activation.
+        properties.disabled: true  # Block user interaction for this scenario.
+      when:  # Deliver one logical input regardless of native input modality.
+        - trigger:  # Model a single click, tap or keyboard activation.
+            type: activate  # Normalize all supported activation paths to one step.
+            target: button  # Send input to the interactive root.
+      expect:  # Verify the public event contract after that step.
+        - type: event  # Count notifications received by the consumer.
+          event: activated  # Inspect only this declared event.
+          count: 0  # Reject any notification from a disabled control.
+    - name: cancel_press  # Verify cancellation before the pointer is released.
+      description: Cancelling a press restores its flag without activation.  # Input safety.
+      given: {}  # Start from the enabled resting state.
+      when:  # Start a press and cancel it before activation.
+        - trigger:  # Begin the gesture without emitting the action.
+            type: pointer_down  # Set the private pressed flag.
+            target: button  # Deliver the press to the root.
+        - trigger:  # Interrupt the gesture.
+            type: cancel  # Simulate loss of pointer capture.
+            target: button  # Cancel on the same root.
+      expect:  # Check both state cleanup and event suppression.
+        - type: value  # Inspect the private feedback state.
+          ref: state.pressed  # Read the pressed flag after cancellation.
+          equals: false  # Release the pressed appearance.
+        - type: event  # Check for accidental activation during cancellation.
+          event: activated  # Inspect the public action notification.
+          count: 0  # Cancellation must remain silent.
+  visual:  # Verify default and overlapping interaction states.
+    - name: default_button  # Stable identifier for this rendering scenario.
+      description: Verify label binding and resting geometry.  # Visual requirement under test.
+      viewport:  # Compare all framework renders at the same logical viewport size.
+        width: 320  # Logical width supplied by the host before measuring the component.
+        height: 180  # Logical height available to this test fixture.
+      given:  # Set only the listed inputs and use declared defaults elsewhere.
+        properties.label: Save  # Use a caller-provided action label.
+      expect:  # Compare each resolved field after any transitions have settled.
+        - target: button  # Inspect this node by its stable structure ID.
+          path: layout.height  # Read the resolved value after bindings and overrides.
+          equals: 40  # Keep the outer height fixed.
+        - target: surface  # Default fill.
+          path: style.background_color  # Resolved color.
+          equals: { ref: tokens.primary }  # Use the primary action color.
+        - target: caption  # Inspect this node by its stable structure ID.
+          path: text  # Read the resolved value after bindings and overrides.
+          equals: Save  # Preserve the supplied text.
+      tolerance:  # Limit acceptable differences when comparing actual rendered results.
+        geometry_px: 1  # Allow up to one logical pixel of rounding in measured geometry.
+        color_channel: 2  # Allow up to two steps per 8-bit color channel.
+    - name: pressed_focus  # Stable identifier for this rendering scenario.
+      description: Verify the pressed fill extends to the edge during focus.  # Visual check.
+      viewport:  # Compare all framework renders at the same logical viewport size.
+        width: 320  # Logical width supplied by the host before measuring the component.
+        height: 180  # Logical height available to this test fixture.
+      given:  # Set only the listed inputs and use declared defaults elsewhere.
+        state.hovered: true  # Simulate the condition where the pointer is inside the button.
+        state.pressed: true  # Simulate the condition where the pointer is held down on the button.
+        state.focused: true  # Simulate the condition where the button owns keyboard focus.
+      expect:  # Compare each resolved field after any transitions have settled.
+        - { target: feedback, path: style.opacity, equals: 0.1 }  # Press overrides hover.
+        - { target: surface, path: style.corner_radius, equals: 8 }  # Press shape.
+      tolerance:  # Limit acceptable differences when comparing actual rendered results.
+        geometry_px: 1  # Allow up to one logical pixel of rounding in measured geometry.
+        color_channel: 2  # Allow up to two steps per 8-bit color channel.

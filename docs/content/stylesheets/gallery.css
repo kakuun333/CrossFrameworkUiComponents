@@ -1,0 +1,47 @@
+.asset-preview {
+  display: block;
+  width: 100%;
+  height: 26rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: .55rem;
+  background: white;
+}
+
+.icon-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .8rem;
+}
+
+.icon-gallery figure {
+  margin: 0;
+  min-width: 0;
+  text-align: center;
+}
+
+.icon-gallery a {
+  display: grid;
+  place-items: center;
+  min-height: 5rem;
+  background: #292733;
+  border-radius: .5rem;
+}
+
+.icon-gallery a:hover, .icon-gallery a:focus-visible {
+  background: #554786;
+}
+
+.icon-gallery code {
+  display: block;
+  overflow-wrap: anywhere;
+  margin-top: .4rem;
+}
+
+.token-swatch {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: middle;
+  border-radius: 25%;
+  border: 1px solid #8888;
+}

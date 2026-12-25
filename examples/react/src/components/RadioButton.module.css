@@ -1,0 +1,57 @@
+.radio {
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  color: var(--color-on-surface-variant);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.radio::before, .radio::after {
+  content: "";
+  grid-area: 1 / 1;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.radio::before {
+  width: 20px;
+  height: 20px;
+  border: 2px solid currentColor;
+  box-shadow: 0 0 0 10px transparent;
+  transition: box-shadow 100ms ease-out, background-color 100ms ease-out;
+}
+
+.radio::after {
+  width: 10px;
+  height: 10px;
+  background-color: currentColor;
+  transform: scale(0);
+  transition: transform 150ms ease-out;
+}
+
+.radio[data-pointer-focus] { outline: none; }
+.radio:where(:hover, :active, :focus-visible:not([data-pointer-focus])) { color: var(--color-on-surface); }
+.radio:checked { color: var(--color-primary); }
+.radio:checked::after { transform: scale(1); }
+.radio:enabled:hover { --layer: 8%; }
+.radio:enabled:is(:focus-visible:not([data-pointer-focus]), :active) { --layer: 12%; }
+.radio:enabled:is(:hover, :focus-visible:not([data-pointer-focus]), :active)::before {
+  background-color: color-mix(in srgb, currentColor var(--layer), transparent);
+  box-shadow: 0 0 0 10px color-mix(in srgb, currentColor var(--layer), transparent);
+}
+.radio:disabled {
+  color: var(--color-on-surface);
+  cursor: not-allowed;
+  opacity: 0.38;
+}
+.radio:disabled::before, .radio:disabled::after { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .radio::before, .radio::after { transition: none; }
+}

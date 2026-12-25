@@ -1,0 +1,320 @@
+# Material 3 checkbox. The owner derives partial selection from its children.
+schema_version: "1.3.0"  # Shared component DSL.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Shared Material color roles.
+theme: "@/styles/themes/light.yaml"  # Default when the host has no preference.
+component:  # Standard library identity.
+  name: Checkbox  # Public reference in nested components.
+  description: A controlled checkbox for checked, unchecked and partially selected states.  # Discovery summary.
+  version: "1.1.0"  # Animate selection and mixed-state changes.
+  category: inputs  # Selection controls.
+  tags: [checkbox, selection, indeterminate, tri_state]  # Search terms.
+
+tokens:  # Material color scheme.
+  target: { type: length, value: 48, description: Pointer target size. }  # Includes the space around the box.
+  layer: { type: length, value: 40, description: Diameter of the interaction layer. }  # Hover, focus and press feedback.
+  size: { type: length, value: 18, description: Checkbox and icon size. }  # Both share the same center.
+  primary: { type: color, value: $color_primary, description: Selected surface. }  # Primary color.
+  outline: { type: color, value: $color_on_surface_variant, description: Resting unchecked border. }  # On surface variant.
+  ink: { type: color, value: $color_on_surface, description: Active outline and disabled ink. }  # On surface.
+  mark: { type: color, value: $color_on_primary, description: Selected check or dash. }  # On primary.
+  error_mark: { type: color, value: $color_on_error, description: Mark on an invalid selection. }  # Contrast with error fill.
+  error: { type: color, value: $color_error, description: Invalid selection. }  # Error color.
+  clear: { type: color, value: "#00000000", description: Transparent surface. }  # Unchecked interior.
+
+properties:  # Consumer-owned selection and presentation.
+  checked: { type: boolean, required: false, default: false, description: Whether the item is selected. }  # Accepted state.
+  indeterminate: { type: boolean, required: false, default: false, description: Show partial selection in place of the checked value. }  # Takes precedence.
+  disabled: { type: boolean, required: false, default: false, description: Prevent focus and selection changes. }  # Still display external updates.
+  error: { type: boolean, required: false, default: false, description: Highlight a validation error. }  # Validation belongs to the consumer.
+  accessible_name: { type: string, required: false, default: Checkbox, description: Name of the item or group being selected. }  # Supply a meaningful label.
+slots: {}  # The host places any visible caption beside the control.
+state:  # Transient interactions.
+  hovered: { type: boolean, default: false, description: Pointer inside the hit area. }  # Hover layer.
+  focused: { type: boolean, default: false, description: Control has input focus. }  # Preserve keyboard navigation.
+  pointer_focus: { type: boolean, default: false, description: Pointer was the last input while focused. }  # Hide the keyboard layer after a click.
+  pressed: { type: boolean, default: false, description: Pointer held inside the hit area. }  # Press layer.
+events:  # Controlled selection requests.
+  checked_changed:  # Same boolean payload as Switch.
+    description: Request a new checked value. Partial selection requests true.  # The host recomputes indeterminate.
+    payload:  # Complete proposed selection.
+      checked: { type: boolean, required: true, description: Requested checked value. }  # No automatic commit.
+
+structure:  # Center visual elements in one focusable target.
+  id: target  # Sole event receiver.
+  kind: container  # Independent of native widget padding.
+  layout: { mode: absolute, width: { ref: tokens.target }, height: { ref: tokens.target } }  # Fixed square.
+  style: { cursor: pointer }  # Indicate an available action.
+  enabled: { op: not, args: [{ ref: properties.disabled }] }  # Block user input when disabled.
+  children:  # Paint the state layer behind the box and glyph.
+    - id: state_layer  # Circular interaction feedback.
+      kind: container  # Flat translucent disk.
+      layout: { width: { ref: tokens.layer }, height: { ref: tokens.layer }, anchor_x: center, anchor_y: center }  # Center on the box.
+      style: { corner_radius: 20, background_color: { ref: tokens.ink }, opacity: 0 }  # Hidden at rest.
+      accessibility: { role: none, hidden: true }  # Decorative.
+    - id: box  # Material container.
+      kind: container  # Border stays inside the square.
+      layout: { width: { ref: tokens.size }, height: { ref: tokens.size }, anchor_x: center, anchor_y: center }  # Center the 18px square.
+      style:  # Unchecked baseline.
+        background_color: { ref: tokens.clear }  # Let the host surface show through.
+        border_color: { ref: tokens.outline }  # Neutral outline.
+        border_width: 2  # Inset stroke.
+        corner_radius: 2  # Small corner radius.
+      accessibility: { role: none, hidden: true }  # Root reports the selection.
+    - id: fill  # Animate the background and mark as a unit.
+      kind: container  # Keep mounted through exit.
+      layout: { mode: absolute, width: { ref: tokens.size }, height: { ref: tokens.size }, anchor_x: center, anchor_y: center }  # Same bounds as the outline.
+      style: { corner_radius: 2, background_color: { ref: tokens.primary }, scale: 0.6, opacity: 0 }  # Unselected origin.
+      accessibility: { role: none, hidden: true }  # Decorative.
+      children:  # Draw the mark in the local 18 by 18 coordinate space.
+        - id: mark  # One continuous line for all three states.
+          kind: polyline  # Interpolate matching vertices.
+          layout: { width: fill, height: fill }  # Fill the surface.
+          style:  # Start with the short stroke and extend the long stroke on entry.
+            foreground_color: { ref: tokens.mark }  # On-primary stroke.
+            stroke_width: 2  # Two logical pixels.
+            points: [[3, 9], [7, 13], [7, 13]]  # Last segment starts at zero length.
+          accessibility: { role: none, hidden: true }  # Decorative.
+
+variants:  # Higher priorities override earlier colors.
+  - name: hovered  # Hover feedback.
+    description: Emphasize the edge under the pointer.  # Keep the box stationary.
+    priority: 10  # Lowest feedback priority.
+    when: { ref: state.hovered }  # Pointer inside.
+    overrides:  # Apply the hover layer.
+      - { target: state_layer, style: { opacity: 0.08 } }  # Eight percent.
+      - { target: box, style: { border_color: { ref: tokens.ink } } }  # Darker outline.
+  - name: focused  # Focus or press feedback.
+    description: Emphasize an active checkbox.  # Visible for keyboard interaction.
+    priority: 20  # Stronger than hover.
+    when:  # Show the layer during a press or keyboard focus.
+      op: or  # Either interaction.
+      args:  # Active feedback.
+        - { ref: state.pressed }  # Pointer is down.
+        - { op: and, args: [{ ref: state.focused }, { op: not, args: [{ ref: state.pointer_focus }] }] }  # Keyboard focus.
+    overrides:  # Increase contrast.
+      - { target: state_layer, style: { opacity: 0.12 } }  # Twelve percent.
+      - { target: box, style: { border_color: { ref: tokens.ink } } }  # Active outline.
+  - name: selected  # Shared checked and mixed surface.
+    description: Fill the box behind either selection mark.  # Keep the outer size fixed.
+    priority: 30  # Override unchecked styling.
+    when: &selected { op: or, args: [{ ref: properties.checked }, { ref: properties.indeterminate }] }  # Either selected state.
+    overrides:  # Switch from outline to solid.
+      - { target: box, style: { border_width: 0 } }  # Hide the outline.
+      - { target: fill, style: { scale: 1, opacity: 1 } }  # Primary surface.
+      - { target: mark, style: { points: [[3, 9], [7, 13], [15, 5]] } }  # Finished check.
+      - { target: state_layer, style: { background_color: { ref: tokens.primary } } }  # Match selection.
+  - name: mixed  # Override the selected mark.
+    description: Flatten the check into a centered dash.  # Also when checked is true.
+    priority: 35  # After selection.
+    when: { ref: properties.indeterminate }  # Partial group.
+    overrides:  # Retain three matching vertices for morphing.
+      - { target: mark, style: { points: [[4, 9], [7, 9], [14, 9]] } }  # Ten-pixel dash.
+  - name: invalid  # Consumer-supplied validation state.
+    description: Use error ink for the edge or selected surface.  # Independent of selection.
+    priority: 40  # Override selection colors.
+    when: { ref: properties.error }  # Validation failed.
+    overrides:  # Keep the unchecked interior clear.
+      - { target: box, style: { border_color: { ref: tokens.error } } }  # Error outline.
+      - { target: mark, style: { foreground_color: { ref: tokens.error_mark } } }  # Error contrast.
+      - { target: fill, style: { background_color: { ref: tokens.error } } }  # Error fill.
+      - { target: state_layer, style: { background_color: { ref: tokens.error } } }  # Match error ink.
+  - name: disabled  # Unavailable state.
+    description: Dim the mark and remove interaction feedback.  # Disabled overrides error.
+    priority: 50  # Highest priority.
+    when: { ref: properties.disabled }  # Consumer blocks input.
+    overrides:  # Use on-surface ink at reduced opacity.
+      - { target: target, style: { cursor: not_allowed, opacity: 0.38 } }  # Dim all layers together.
+      - { target: state_layer, style: { opacity: 0 } }  # No hover or focus feedback.
+      - { target: box, style: { border_color: { ref: tokens.ink } } }  # Neutral outline.
+      - { target: mark, style: { foreground_color: { ref: tokens.mark } } }  # Neutralize error.
+      - { target: fill, style: { background_color: { ref: tokens.ink } } }  # Disabled fill.
+
+behavior:  # Only the consumer changes public selection.
+  state_management: controlled  # Send proposals to the host.
+  interactions:  # Normalize mouse, touch and keyboard activation.
+    - name: request_selection  # One semantic activation.
+      description: Select a partial group or toggle a definite value.  # No direct mutation.
+      trigger: { type: activate, target: target }  # Includes Space and accessible activation.
+      when: { op: not, args: [{ ref: properties.disabled }] }  # Enabled only.
+      actions:  # One notification.
+        - type: emit_event  # Public request.
+          event: checked_changed  # Selection event.
+          payload:  # Typed proposal.
+            checked: { op: or, args: [{ ref: properties.indeterminate }, { op: not, args: [{ ref: properties.checked }] }] }  # Select all from mixed.
+    - name: on_pointer_enter  # Handle pointer enter.
+      description: Set the hovered state.  # Transient feedback.
+      trigger: { type: pointer_enter, target: target }  # Listen on the full target.
+      actions:  # Update local feedback only.
+        - { type: set_state, state: hovered, value: true }  # Show feedback.
+    - name: on_pointer_leave  # Handle pointer leave.
+      description: Clear the hovered state.  # Transient feedback.
+      trigger: { type: pointer_leave, target: target }  # Listen on the full target.
+      actions:  # Update local feedback only.
+        - { type: set_state, state: hovered, value: false }  # Remove feedback.
+        - { type: set_state, state: pressed, value: false }  # Cancel a press dragged outside.
+    - name: on_pointer_down  # Handle pointer down.
+      description: Set the pressed state.  # Transient feedback.
+      trigger: { type: pointer_down, target: target }  # Listen on the full target.
+      actions:  # Update local feedback only.
+        - { type: set_state, state: pointer_focus, value: true }  # Also covers a click while already focused.
+        - { type: set_state, state: pressed, value: true }  # Show feedback.
+    - name: on_pointer_up  # Handle pointer up.
+      description: Clear the pressed state.  # Transient feedback.
+      trigger: { type: pointer_up, target: target }  # Listen on the full target.
+      actions:  # Update local feedback only.
+        - { type: set_state, state: pressed, value: false }  # Remove feedback.
+    - name: on_cancel  # Handle cancel.
+      description: Clear the pressed state.  # Transient feedback.
+      trigger: { type: cancel, target: target }  # Listen on the full target.
+      actions:  # Update local feedback only.
+        - { type: set_state, state: pressed, value: false }  # Remove feedback.
+    - name: on_focus_in  # Handle focus in.
+      description: Set the focused state.  # Transient feedback.
+      trigger: { type: focus_in, target: target }  # Listen on the full target.
+      actions:  # Update local feedback only.
+        - { type: set_state, state: focused, value: true }  # Track focus independently of the layer.
+    - name: on_focus_out  # Handle focus out.
+      description: Clear the focused state.  # Transient feedback.
+      trigger: { type: focus_out, target: target }  # Listen on the full target.
+      actions:  # Update local feedback only.
+        - { type: set_state, state: focused, value: false }  # Remove feedback.
+        - { type: set_state, state: pointer_focus, value: false }  # Allow Tab to show the layer again.
+    - name: on_space  # Return to keyboard interaction.
+      description: Show keyboard focus on Space.  # Activation is handled separately.
+      trigger: { type: key_down, target: target, key: space }  # Space key.
+      actions:  # Keep the current focus.
+        - { type: set_state, state: pointer_focus, value: false }  # Restore feedback.
+    - name: on_enter  # Return to keyboard interaction.
+      description: Show keyboard focus on Enter.  # Activation is handled separately.
+      trigger: { type: key_down, target: target, key: enter }  # Enter key.
+      actions:  # Keep the current focus.
+        - { type: set_state, state: pointer_focus, value: false }  # Restore feedback.
+animations:  # Animate accepted properties without delaying events.
+  - target: state_layer  # Interaction feedback.
+    from: &enabled { op: not, args: [{ ref: properties.disabled }] }  # Skip re-enabling.
+    when: *enabled  # Stop on disable.
+    properties: [style.opacity]  # Animate only the feedback layer.
+    duration_ms: 100  # Short fade.
+    easing: ease_out  # Fast onset.
+    respect_reduced_motion: true  # Honor host preferences.
+  - target: fill  # Fade both directions.
+    from: *enabled  # Skip re-enabling.
+    when: *enabled  # Stop on disable.
+    properties: [style.opacity]  # Background and mark.
+    duration_ms: 50  # Short fade.
+    easing: linear  # Constant rate.
+    respect_reduced_motion: true  # Snap if requested.
+  - target: fill  # Grow from the center.
+    from: *enabled  # Skip re-enabling.
+    when: &enter { op: and, args: [*enabled, *selected] }  # Enter checked or mixed.
+    properties: [style.scale]  # Preserve target geometry.
+    duration_ms: 350  # Entry duration.
+    easing: emphasized_decelerate  # Material entry.
+    respect_reduced_motion: true  # Snap if requested.
+  - target: fill  # Shrink under the fade.
+    from: *enabled  # Skip re-enabling.
+    when: &exit { op: and, args: [*enabled, { op: not, args: [*selected] }] }  # Return to unchecked.
+    properties: [style.scale]  # Preserve target geometry.
+    duration_ms: 150  # Exit duration.
+    easing: emphasized_accelerate  # Material exit.
+    respect_reduced_motion: true  # Snap if requested.
+  - target: mark  # Draw the long stroke or morph a selected mark.
+    from: *enabled  # Skip re-enabling.
+    when: { op: and, args: [*enter, { op: not, args: [{ ref: properties.indeterminate }] }] }  # Enter checked.
+    properties: [style.points]  # Interpolate corresponding vertices.
+    duration_ms: 350  # Match fill expansion.
+    easing: emphasized_decelerate  # Material entry.
+    respect_reduced_motion: true  # Snap if requested.
+  - target: mark  # Flatten a check into a dash.
+    from: *enter  # An unchecked box enters mixed with the dash already formed.
+    when: { op: and, args: [*enabled, { ref: properties.indeterminate }] }  # Enter mixed.
+    properties: [style.points]  # Interpolate corresponding vertices.
+    duration_ms: 350  # Match the reverse morph.
+    easing: emphasized_decelerate  # Material entry.
+    respect_reduced_motion: true  # Snap if requested.
+  - target: mark  # Hold the outgoing shape until invisible.
+    from: *enabled  # Skip re-enabling.
+    when: *exit  # Return to unchecked.
+    properties: [style.points]  # Reset to the short stroke.
+    duration_ms: 0  # No visible redraw on exit.
+    delay_ms: 50  # Wait for the fade.
+    easing: linear  # Instant reset.
+    respect_reduced_motion: true  # Skip delay if requested.
+responsive: []  # Fixed target size.
+accessibility:  # One focusable checkbox.
+  role: checkbox  # Expose selection semantics.
+  name: { ref: properties.accessible_name }  # Host-provided label.
+  checked: { ref: properties.checked }  # Boolean selection.
+  value: { op: if, args: [{ ref: properties.indeterminate }, mixed, { ref: properties.checked }] }  # Report mixed when partially selected.
+  disabled: { ref: properties.disabled }  # Mirror availability.
+  focusable: { op: not, args: [{ ref: properties.disabled }] }  # Skip disabled controls.
+  tab_index: 0  # Follow document order.
+
+acceptance:  # Portable checks.
+  behavior:  # Confirm controlled ownership.
+    - name: select  # select.
+      description: Request true once without committing.  # Consumer may reject.
+      given: { properties.checked: false, properties.indeterminate: false }  # Initial state.
+      when: [{ trigger: { type: activate, target: target } }]  # One activation.
+      expect:  # Event and unchanged input.
+        - { type: event, event: checked_changed, count: 1, payload: { checked: true } }  # Proposed selection.
+        - { type: value, ref: properties.checked, equals: false }  # Preserve accepted state.
+    - name: clear  # clear.
+      description: Request false once without committing.  # Consumer may reject.
+      given: { properties.checked: true, properties.indeterminate: false }  # Initial state.
+      when: [{ trigger: { type: activate, target: target } }]  # One activation.
+      expect:  # Event and unchanged input.
+        - { type: event, event: checked_changed, count: 1, payload: { checked: false } }  # Proposed selection.
+        - { type: value, ref: properties.checked, equals: true }  # Preserve accepted state.
+    - name: select_all  # select all.
+      description: Request true once without committing.  # Consumer may reject.
+      given: { properties.checked: false, properties.indeterminate: true }  # Initial state.
+      when: [{ trigger: { type: activate, target: target } }]  # One activation.
+      expect:  # Event and unchanged input.
+        - { type: event, event: checked_changed, count: 1, payload: { checked: true } }  # Proposed selection.
+        - { type: value, ref: properties.checked, equals: false }  # Preserve accepted state.
+    - name: disabled_activation  # No user changes.
+      description: Block activation while disabled.  # Keep external updates available.
+      given: { properties.disabled: true }  # Inactive.
+      when: [{ trigger: { type: activate, target: target } }]  # Attempt to change.
+      expect: [{ type: event, event: checked_changed, count: 0 }]  # No request.
+  visual:  # Verify box and glyphs.
+    - name: pointer_release  # Return to hover after a press.
+      description: Keep the hover layer until the pointer leaves.  # Focus alone does not maintain the layer.
+      viewport: { width: 320, height: 180 }  # Logical pixels.
+      given: { state.focused: true, state.pointer_focus: true, state.pressed: false, state.hovered: true }  # Released inside.
+      expect:  # Hover feedback.
+        - { target: state_layer, path: style.opacity, equals: 0.08 }  # Lighter than a press.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rounding.
+    - name: pointer_exit  # Keep native focus without the circle.
+      description: Hide the layer once the pointer leaves after a click.  # Keyboard input restores focus feedback.
+      viewport: { width: 320, height: 180 }  # Logical pixels.
+      given: { state.focused: true, state.pointer_focus: true, state.pressed: false, state.hovered: false }  # Outside.
+      expect:  # Resting feedback.
+        - { target: state_layer, path: style.opacity, equals: 0 }  # No persistent circle.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rounding.
+    - name: unchecked  # Default presentation.
+      description: Keep a transparent center and two-pixel outline.  # Resting state.
+      viewport: { width: 320, height: 180 }  # Logical pixels.
+      given: { properties.checked: false }  # Off.
+      expect:  # Resolved shape.
+        - { target: box, path: layout.width, equals: 18 }  # Standard width.
+        - { target: box, path: style.border_width, equals: 2 }  # Outline thickness.
+        - { target: fill, path: style.opacity, equals: 0 }  # No check.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rounding.
+    - name: checked  # Selected presentation.
+      description: Display the check on a primary surface.  # Checked state.
+      viewport: { width: 320, height: 180 }  # Logical pixels.
+      given: { properties.checked: true }  # On.
+      expect:  # Selected mark.
+        - { target: fill, path: style.background_color, equals: { ref: tokens.primary } }  # Primary ink.
+        - { target: mark, path: style.points, equals: { literal: [[3, 9], [7, 13], [15, 5]] } }  # Full check.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rounding.
+    - name: mixed  # Partial selection.
+      description: Display only the dash even if checked.  # Mixed takes precedence.
+      viewport: { width: 320, height: 180 }  # Logical pixels.
+      given: { properties.checked: true, properties.indeterminate: true }  # Group is partially selected.
+      expect:  # Exclusive marks.
+        - { target: fill, path: style.opacity, equals: 1 }  # Visible.
+        - { target: mark, path: style.points, equals: { literal: [[4, 9], [7, 9], [14, 9]] } }  # Flat mark.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rounding.

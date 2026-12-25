@@ -1,0 +1,26 @@
+// Use a distinct name inside Slint to keep the built-in Image primitive available.
+export component StandardImage inherits Rectangle {
+    in property <image> source: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/no-image.svg");
+    in property <string> alt-text: "No image available";
+    in property <ImageFit> fit: contain;
+    in property <length> corner-radius: 0px;
+    in property <color> tint: transparent;
+
+    preferred-width: 400px;
+    preferred-height: 300px;
+    border-radius: root.corner-radius;
+    clip: true;
+    Image {
+        width: 100%;
+        height: 100%;
+        source: root.source;
+        colorize: root.tint;
+        image-fit: root.fit;
+        accessible-role: none;
+    }
+    // Slint roles are constant. Only expose the semantic node for non-decorative images.
+    if root.alt-text != "" : Rectangle {
+        accessible-role: image;
+        accessible-label: root.alt-text;
+    }
+}

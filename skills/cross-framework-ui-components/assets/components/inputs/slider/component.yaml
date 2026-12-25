@@ -1,0 +1,391 @@
+# Material 3 horizontal slider. A range adapter normalizes pointer, keyboard and accessible actions.
+schema_version: "1.3.0"  # Shared component DSL.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Shared Material color roles.
+theme: "@/styles/themes/light.yaml"  # Default when the host has no preference.
+component:  # Standard library identity.
+  name: Slider  # Public reference.
+  description: A controlled horizontal slider with continuous or evenly spaced values.  # Library summary.
+  version: "1.3.0"  # Animated value indicator.
+  category: inputs  # Numeric input.
+  tags: [slider, standard, centered, range, continuous, discrete]  # Search terms.
+
+tokens:  # Shared Material colors and geometry.
+  primary: { type: color, value: $color_primary, description: Filled track and handle. }  # Primary.
+  indicator: { type: color, value: $color_inverse_surface, description: Floating value surface. }  # Inverse surface.
+  indicator_text: { type: color, value: $color_inverse_on_surface, description: Floating value text. }  # Contrast on inverse surface.
+  inactive: { type: color, value: $color_secondary_container, description: Remaining track. }  # Secondary container.
+  active_tick: { type: color, value: $color_on_primary, description: Stops on the active track. }  # Contrast on primary.
+  inactive_tick: { type: color, value: $color_on_secondary_container, description: Stops on the inactive track. }  # Contrast on secondary.
+  ink: { type: color, value: $color_on_surface, description: Disabled ink. }  # Apply separate opacities.
+  inset: { type: length, value: 8, description: Distance from each edge to the end stop. }  # Half the track height.
+  track: { type: length, value: 16, description: Track height. }  # Rounded outer ends.
+  tick: { type: length, value: 4, description: Stop and tick diameter. }  # Omit markers within the handle gap.
+
+properties:  # Supply a value within the range and on a stop when discrete.
+  variant: { type: enum, enum_values: [standard, centered, range], required: false, default: standard, description: Track origin and handle count. }  # Horizontal Material variants.
+  value: { type: number, required: false, default: 50, description: Accepted single value. }  # Standard or centered.
+  start_value: { type: number, required: false, default: 25, description: Lower selected endpoint. }  # Range only.
+  end_value: { type: number, required: false, default: 75, description: Upper selected endpoint. }  # Range only.
+  minimum: { type: number, required: false, default: 0, description: Lower endpoint. }  # Inclusive.
+  maximum: { type: number, required: false, default: 100, description: Upper endpoint greater than minimum. }  # Inclusive.
+  steps: { type: integer, required: false, default: 0, description: Interior stops excluding endpoints. Zero enables continuous input. }  # Equal intervals.
+  width: { type: length, required: false, default: 240, description: Total width in logical pixels. }  # At least 48.
+  disabled: { type: boolean, required: false, default: false, description: Prevent focus and edits. }  # Accept external updates.
+  accessible_name: { type: string, required: false, default: Slider, description: Name of the quantity being adjusted. }  # Visible label belongs to host.
+slots: {}  # No content slots.
+state:  # Interaction only.
+  focused: { type: boolean, default: false, description: Input focus. }  # Thin handle.
+  pressed: { type: boolean, default: false, description: Active drag. }  # Capture pointer until release.
+  start_pressed: { type: boolean, default: false, description: Lower handle is being dragged. }  # Separate from keyboard focus.
+  indicator_start: { type: boolean, default: false, description: Last drag targeted the lower handle. }  # Retain the anchor through exit.
+  start_focused: { type: boolean, default: false, description: Lower handle has focus. }  # Independent Tab stop.
+events:  # Normalized numeric requests.
+  value_changed:  # Do not commit the user's proposal.
+    description: Request a bounded value snapped to the nearest stop in discrete mode.  # Send once per change.
+    payload:  # Numeric field.
+      value: { type: number, required: true, description: Proposed value. }  # Typed result.
+
+  range_changed:  # Atomic change to the selected interval.
+    description: Request both endpoints in ascending order.  # The host accepts or rejects the pair.
+    payload:  # Current sibling and proposed endpoint.
+      start_value: { type: number, required: true, description: Lower bound. }  # Inclusive.
+      end_value: { type: number, required: true, description: Upper bound. }  # Inclusive.
+
+structure:  # The range adapter exposes a separate focusable slider for each visible handle.
+  id: target  # Capture the whole hit area.
+  kind: container  # Paint the track under the handle.
+  layout: { mode: absolute, width: &width { op: max, args: [48, { ref: properties.width }] }, height: 48 }  # Minimum hit area.
+  style: { cursor: pointer }  # Tap or drag anywhere.
+  enabled: &enabled { op: and, args: [{ op: not, args: [{ ref: properties.disabled }] }, { op: gt, args: [{ ref: properties.maximum }, { ref: properties.minimum }] }] }  # Block empty ranges.
+  children:  # Handle centers define the three track segments.
+    - id: start_handle  # Lower endpoint in range mode.
+      kind: container  # Draggable capsule.
+      visible: &dual { op: eq, args: [{ ref: properties.variant }, range] }  # Range only.
+      layout:  # Keep the center in place on focus.
+        anchor_y: center  # Align to the track.
+        height: 44  # Vertical handle.
+        width: { op: if, args: [&start_thin { op: and, args: [*enabled, { op: or, args: [{ ref: state.start_focused }, { ref: state.start_pressed }] }] }, 2, 4] }  # Narrow on focus.
+        offset_x:  # The lower endpoint uses the full allowed scale.
+          op: sub  # Subtract the handle radius.
+          args:  # Center and radius.
+            - &start_x  # Map to the inset track.
+              op: add  # Inset plus normalized travel.
+              args:  # Guard empty ranges.
+                - { ref: tokens.inset }  # Inset on both ends.
+                - op: mul  # Scale the unit fraction.
+                  args:  # Range geometry shared by both handles.
+                    - &travel { op: sub, args: [*width, { ref: tokens.track }] }  # Distance between stops.
+                    - op: if  # Avoid division by zero.
+                      args:  # Use minimum for an empty range.
+                        - &valid { op: gt, args: [{ ref: properties.maximum }, { ref: properties.minimum }] }  # Positive span.
+                        - op: div  # Fraction for the lower handle.
+                          args:  # Bounded offset and range.
+                            - { op: sub, args: [&low { op: max, args: [{ ref: properties.minimum }, { op: min, args: [{ ref: properties.maximum }, { ref: properties.start_value }] }] }, { ref: properties.minimum }] }  # Bounded lower value.
+                            - &span { op: sub, args: [{ ref: properties.maximum }, { ref: properties.minimum }] }  # Numeric span.
+                        - 0  # Empty range.
+            - { op: if, args: [*start_thin, 1, 2] }  # Half width.
+      style: &bar { background_color: { ref: tokens.primary }, corner_radius: 2 }  # Selected color.
+      accessibility: { role: slider, name: Start, value: *low, focusable: { op: and, args: [*dual, *enabled] } }  # Prefix with the quantity in the adapter.
+    - id: handle  # Single handle or upper endpoint.
+      kind: container  # Draggable capsule.
+      layout:  # Align with the lower handle.
+        anchor_y: center  # Align to the track.
+        height: 44  # Vertical handle.
+        width: { op: if, args: [&thin { op: and, args: [*enabled, { op: or, args: [{ ref: state.pressed }, { ref: state.focused }] }] }, 2, 4] }  # Press or focus.
+        offset_x:  # Fixed center as width changes.
+          op: sub  # Center minus radius.
+          args:  # Convert the value to a position.
+            - &thumb  # Upper or only handle.
+              op: add  # Inset plus normalized travel.
+              args:  # Use the same scale for both handles.
+                - { ref: tokens.inset }  # Starting inset.
+                - op: mul  # Offset along track.
+                  args:  # Resolve the accepted input.
+                    - *travel  # Total distance.
+                    - op: if  # Guard empty ranges.
+                      args:  # Fraction in the allowed span.
+                        - *valid  # Positive span.
+                        - op: div  # Normalize.
+                          args:  # Current offset and span.
+                            - op: sub  # Remove minimum.
+                              args:  # Choose the value by variant.
+                                - &bounded  # Current single value or high endpoint.
+                                  op: max  # Keep the upper handle above the lower.
+                                  args:  # Clamp to legal values.
+                                    - { op: if, args: [*dual, *low, { ref: properties.minimum }] }  # Reachable minimum.
+                                    - { op: min, args: [{ ref: properties.maximum }, { op: if, args: [*dual, { ref: properties.end_value }, { ref: properties.value }] }] }  # Cap the selected input.
+                                - { ref: properties.minimum }  # Numeric origin.
+                            - *span  # Scale.
+                        - 0  # Empty range.
+            - { op: if, args: [*thin, 1, 2] }  # Radius.
+      style: *bar  # Match start handle.
+      accessibility: &decorative { role: none, hidden: true }  # Root semantics cover the primary handle.
+    - id: before_track  # Inactive segment before the selection.
+      kind: container  # Rounded outside end.
+      layout:  # Standard starts at zero so this segment disappears.
+        anchor_y: center  # Track axis.
+        height: { ref: tokens.track }  # Material thickness.
+        width: &before  # First active boundary minus its gap.
+          op: max  # Never draw negative widths.
+          args:  # Clamp near endpoints.
+            - 0  # Empty.
+            - op: sub  # Stop before the left boundary.
+              args:  # Both boundaries are ordered spatially.
+                - &left  # First boundary.
+                  op: min  # Either handle can be left of the center.
+                  args:  # Current position and reference position.
+                    - *thumb  # Primary handle.
+                    - &reference  # Fill origin for each variant.
+                      op: if  # Range origin or single-handle origin.
+                      args:  # Select the reference.
+                        - *dual  # Two handles.
+                        - *start_x  # Lower handle.
+                        - { op: if, args: [&standard { op: eq, args: [{ ref: properties.variant }, standard] }, 0, { op: div, args: [*width, 2] }] }  # Start or midpoint.
+                - &left_gap { op: if, args: [{ op: if, args: [*dual, *start_thin, *thin] }, 5, 6] }  # Four pixels plus the radius.
+      visible: { op: gt, args: [*before, 8] }  # Omit collapsed tracks.
+      style: { background_color: { ref: tokens.inactive }, corner_radius: &leading { top_left: 8, bottom_left: 8, top_right: 2, bottom_right: 2 } }  # Round left edge.
+      accessibility: *decorative  # Track.
+    - id: active_track  # Filled selection.
+      kind: container  # Between the active boundaries.
+      layout:  # Keep gaps next to moving handles only.
+        anchor_y: center  # Track axis.
+        height: { ref: tokens.track }  # Track height.
+        offset_x: &from { op: add, args: [*left, { op: if, args: [{ op: or, args: [*dual, { op: lt, args: [*thumb, *reference] }] }, *left_gap, 0] }] }  # Left edge.
+        width: &fill  # Collapse at the midpoint or when handles meet.
+          op: max  # Avoid negative geometry.
+          args:  # Clamp the inner span.
+            - 0  # Empty.
+            - op: sub  # Right boundary minus gap and starting point.
+              args:  # Subtract the gap only next to a handle.
+                - op: sub  # Active end.
+                  args:  # Right boundary and gap.
+                    - &right { op: max, args: [*thumb, *reference] }  # Rightmost position.
+                    - { op: if, args: [{ op: or, args: [*dual, { op: gt, args: [*thumb, *reference] }] }, &right_gap { op: if, args: [*thin, 5, 6] }, 0] }  # End gap.
+                - *from  # Active start.
+      visible: { op: gt, args: [*fill, { op: if, args: [*standard, 8, 0] }] }  # Omit collapsed segments.
+      style: { background_color: { ref: tokens.primary }, corner_radius: 2 }  # Inner corners.
+      accessibility: *decorative  # Track.
+    - id: inactive_track  # Remaining segment after selection.
+      kind: container  # Unfilled portion.
+      layout:  # Anchor the outer end.
+        anchor_x: end  # Right edge.
+        anchor_y: center  # Same axis.
+        height: { ref: tokens.track }  # Track thickness.
+        width: &after { op: sub, args: [*width, { op: add, args: [*right, *right_gap] }] }  # Remaining length.
+      visible: { op: gt, args: [*after, 8] }  # Hide a collapsed segment.
+      style: { background_color: { ref: tokens.inactive }, corner_radius: { top_left: 2, bottom_left: 2, top_right: 8, bottom_right: 8 } }  # Rounded end.
+      accessibility: *decorative  # Track.
+    - id: start_stop  # Minimum stop.
+      kind: container  # Repeat interior ticks in the adapter.
+      layout: { anchor_x: start, offset_x: 6, anchor_y: center, width: { ref: tokens.tick }, height: { ref: tokens.tick } }  # Inset center.
+      visible: { op: gte, args: [*before, 10] }  # Avoid the handle gap.
+      style: { background_color: { ref: tokens.inactive_tick }, corner_radius: 2 }  # Round dot.
+      accessibility: *decorative  # Decorative stop.
+    - id: stop  # Maximum stop.
+      kind: container  # Repeat interior ticks in the adapter.
+      layout: { anchor_x: end, offset_x: 6, anchor_y: center, width: { ref: tokens.tick }, height: { ref: tokens.tick } }  # Inset center.
+      visible: { op: gte, args: [*after, 10] }  # Avoid the handle gap.
+      style: { background_color: { ref: tokens.inactive_tick }, corner_radius: 2 }  # Round dot.
+      accessibility: *decorative  # Decorative stop.
+    - id: value_indicator  # Floating label for the active handle only.
+      kind: text  # Format the number with up to two fractional digits and no trailing zeros.
+      visible: *enabled  # Keep the node mounted while it animates out.
+      text: { op: if, args: [&at_start { op: and, args: [*dual, { ref: state.indicator_start }] }, *low, *bounded] }  # Last active handle.
+      layout:  # Float outside the target without consuming layout space.
+        anchor_x: center  # Align the label midpoint to the handle.
+        offset_x: { op: sub, args: [{ op: if, args: [*at_start, *start_x, *thumb] }, { op: div, args: [*width, 2] }] }  # Follow the thumb immediately.
+        offset_y: -46  # Four pixels above the top of the handle.
+        height: 44  # Material value indicator.
+        width: auto  # Expand for signs and longer values.
+        min_width: 44  # Circular minimum.
+        padding: { top: 0, right: 12, bottom: 0, left: 12 }  # Horizontal inset.
+        z_index: 1  # Above nearby tracks.
+      style:  # Inverse theme colors.
+        transform_origin: bottom_center  # Keep the bottom edge four pixels above the handle.
+        scale: &progress  # Only presentation changes, never the hit area.
+          op: if  # Expand while pressed.
+          args:  # Focus alone does not show the indicator.
+            - &showing { op: and, args: [*enabled, { op: or, args: [{ ref: state.pressed }, { op: and, args: [*dual, { ref: state.start_pressed }] }] }] }  # Either handle.
+            - 1  # Full size.
+            - 0  # Collapsed.
+        opacity: *progress  # Fade in step with the scale.
+        corner_radius: 22  # Capsule.
+        background_color: { ref: tokens.indicator }  # Inverse surface.
+        typography: { font_family: Inter, font_size: 14, font_weight: 500, color: { ref: tokens.indicator_text }, line_height: 44, horizontal_align: center, vertical_align: center, wrap: false }  # Single line.
+      accessibility: *decorative  # Each handle already announces its value.
+variants:  # Selection and disabled treatments.
+  - name: standard  # Fill from the minimum.
+    description: Round the active track at the outer edge.  # Other variants have two inner ends.
+    priority: 1  # Before disabled.
+    when: *standard  # One-sided track.
+    overrides: [{ target: active_track, style: { corner_radius: *leading } }]  # Round left end.
+  - name: disabled  # Muted on-surface colors.
+    description: Block input and dim the track and thumb.  # Preserve the current value.
+    priority: 10  # Final appearance.
+    when: &blocked { op: not, args: [*enabled] }  # Includes empty ranges.
+    overrides:  # Distinct enabled and disabled contrast.
+      - { target: target, style: { cursor: not_allowed } }  # Disabled pointer.
+      - { target: active_track, style: &dim { background_color: { ref: tokens.ink }, opacity: 0.38 } }  # Muted active side.
+      - { target: inactive_track, style: { background_color: { ref: tokens.ink }, opacity: 0.12 } }  # Fainter remainder.
+      - { target: handle, style: *dim }  # Disabled thumb.
+      - { target: before_track, style: { background_color: { ref: tokens.ink }, opacity: 0.12 } }  # Fainter leading segment.
+      - { target: start_handle, style: *dim }  # Lower thumb.
+      - { target: start_stop, style: *dim }  # Lower stop.
+      - { target: stop, style: *dim }  # Disabled dot.
+behavior:  # Range adapters map taps and drags to the closest stop and arrows to one interval or one percent.
+  state_management: controlled  # Home and End request the bounds.
+  interactions:  # All input methods share the same value_changed trigger.
+    - name: request_value  # Normalized user edit.
+      description: Forward a changed numeric proposal.  # Keyboard, pointer or accessibility.
+      trigger: { type: value_changed, target: target }  # Adapter supplies a snapped number.
+      when: { op: and, args: [*enabled, { op: not, args: [*dual] }, { op: ne, args: [{ ref: event.value }, { ref: properties.value }] }] }  # Ignore redundant input.
+      actions:  # One notification.
+        - { type: emit_event, event: value_changed, payload: { value: { ref: event.value } } }  # Consumer decides.
+    - name: change_start  # Lower thumb.
+      description: Limit the start to the current upper value.  # Lock handle identity.
+      trigger: { type: value_changed, target: start_handle }  # Lower native input.
+      when: { op: and, args: [*enabled, *dual, { op: ne, args: [*low, &next_start { op: min, args: [*bounded, { op: max, args: [{ ref: properties.minimum }, { ref: event.value }] }] }] }] }  # Ignore unchanged requests.
+      actions:  # Emit one pair.
+        - { type: emit_event, event: range_changed, payload: { start_value: *next_start, end_value: *bounded } }  # Preserve end.
+    - name: change_end  # Upper thumb.
+      description: Limit the end to the current lower value.  # Lock handle identity.
+      trigger: { type: value_changed, target: target }  # Upper native input.
+      when: { op: and, args: [*enabled, *dual, { op: ne, args: [*bounded, &next_end { op: max, args: [*low, { op: min, args: [{ ref: properties.maximum }, { ref: event.value }] }] }] }] }  # Ignore unchanged requests.
+      actions:  # Emit one pair.
+        - { type: emit_event, event: range_changed, payload: { start_value: *low, end_value: *next_end } }  # Preserve start.
+    - name: start_focus_in  # Independent keyboard feedback.
+      description: Narrow the lower handle.  # Focused endpoint.
+      trigger: { type: focus_in, target: start_handle }  # First Tab stop.
+      actions: [{ type: set_state, state: start_focused, value: true }]  # Local state only.
+    - name: start_focus_out  # End feedback.
+      description: Restore the lower handle.  # Focus left.
+      trigger: { type: focus_out, target: start_handle }  # First Tab stop.
+      actions:  # Also clear any interrupted drag.
+        - { type: set_state, state: start_focused, value: false }  # Restore width.
+        - { type: set_state, state: start_pressed, value: false }  # Hide label.
+    - name: start_pointer_down  # Lower handle pointer feedback.
+      description: Show the lower endpoint indicator.  # Local feedback.
+      trigger: { type: pointer_down, target: start_handle }  # First input.
+      actions:  # Choose the anchor only at the start of each gesture.
+        - { type: set_state, state: indicator_start, value: true }  # Lower endpoint.
+        - { type: set_state, state: start_pressed, value: true }  # Expand the label.
+    - name: start_pointer_up  # Lower handle pointer feedback.
+      description: Hide the lower endpoint indicator.  # Local feedback.
+      trigger: { type: pointer_up, target: start_handle }  # First input.
+      actions: [{ type: set_state, state: start_pressed, value: false }]  # Retain the accepted value.
+    - name: start_cancel  # Lower handle pointer feedback.
+      description: Hide the lower endpoint indicator.  # Local feedback.
+      trigger: { type: cancel, target: start_handle }  # First input.
+      actions: [{ type: set_state, state: start_pressed, value: false }]  # Retain the accepted value.
+    - name: on_pointer_down  # Track drag feedback.
+      description: Start drag feedback.  # Local state only.
+      trigger: { type: pointer_down, target: target }  # Whole target.
+      actions:  # Update the handle.
+        - { type: set_state, state: indicator_start, value: false }  # Single or upper handle.
+        - { type: set_state, state: pressed, value: true }  # Keep selection unchanged.
+    - name: on_pointer_up  # Track drag feedback.
+      description: End drag feedback.  # Local state only.
+      trigger: { type: pointer_up, target: target }  # Whole target.
+      actions:  # Update the handle.
+        - { type: set_state, state: pressed, value: false }  # Keep selection unchanged.
+    - name: on_cancel  # Track drag feedback.
+      description: End drag feedback.  # Local state only.
+      trigger: { type: cancel, target: target }  # Whole target.
+      actions:  # Update the handle.
+        - { type: set_state, state: pressed, value: false }  # Keep selection unchanged.
+    - name: on_focus_in  # Track focus feedback.
+      description: Start focus feedback.  # Local state only.
+      trigger: { type: focus_in, target: target }  # Whole target.
+      actions:  # Update the handle.
+        - { type: set_state, state: focused, value: true }  # Keep selection unchanged.
+    - name: on_focus_out  # Track focus feedback.
+      description: End focus feedback.  # Local state only.
+      trigger: { type: focus_out, target: target }  # Whole target.
+      actions:  # Update the handle.
+        - { type: set_state, state: focused, value: false }  # Keep selection unchanged.
+        - { type: set_state, state: pressed, value: false }  # Clear an interrupted drag.
+animations:  # Only animate the label, leaving position and value instantaneous.
+  - target: value_indicator  # Grow from the bottom center.
+    when: *showing  # Pressed.
+    properties: [style.scale, style.opacity]  # Synchronized reveal.
+    duration_ms: 150  # Entry.
+    easing: emphasized_decelerate  # Fast onset.
+    respect_reduced_motion: true  # Snap if requested.
+  - target: value_indicator  # Shrink at the last active handle.
+    when: { op: and, args: [*enabled, { op: not, args: [*showing] }] }  # Release or cancellation.
+    properties: [style.scale, style.opacity]  # Synchronized dismissal.
+    duration_ms: 100  # Exit.
+    easing: emphasized_accelerate  # Accelerate out.
+    respect_reduced_motion: true  # Snap if requested.
+responsive: []  # Width comes from the host.
+accessibility:  # Native range semantics.
+  role: slider  # Expose minimum and maximum through the adapter.
+  name: { ref: properties.accessible_name }  # Quantity.
+  value: *bounded  # Current numeric selection.
+  disabled: *blocked  # Mirror enabled state.
+  focusable: *enabled  # Skip disabled ranges.
+acceptance:  # Verify input ownership and geometry.
+  behavior:  # Input scenarios.
+    - name: adjust  # Range request.
+      description: Request a new value without committing.  # Controlled.
+      given: { properties.value: 50, properties.disabled: false }  # Initial input.
+      when: [{ trigger: { type: value_changed, target: target }, data: { value: 70 } }]  # One edit.
+      expect:  # Count emitted requests.
+        - { type: event, event: value_changed, count: 1, payload: { value: 70 } }  # Expected events.
+        - { type: value, ref: properties.value, equals: 50 }  # No local commit.
+    - name: disabled  # Range request.
+      description: Ignore changes while disabled.  # Controlled.
+      given: { properties.value: 50, properties.disabled: true }  # Initial input.
+      when: [{ trigger: { type: value_changed, target: target }, data: { value: 70 } }]  # One edit.
+      expect:  # Count emitted requests.
+        - { type: event, event: value_changed, count: 0 }  # Expected events.
+        - { type: value, ref: properties.value, equals: 50 }  # No local commit.
+    - name: unchanged  # Range request.
+      description: Ignore unchanged values.  # Controlled.
+      given: { properties.value: 50, properties.disabled: false }  # Initial input.
+      when: [{ trigger: { type: value_changed, target: target }, data: { value: 50 } }]  # One edit.
+      expect:  # Count emitted requests.
+        - { type: event, event: value_changed, count: 0 }  # Expected events.
+        - { type: value, ref: properties.value, equals: 50 }  # No local commit.
+    - name: clamp_start  # Lower handle reaches the upper.
+      description: Stop at the other thumb and retain the accepted interval.  # Controlled.
+      given: { properties.variant: range, properties.start_value: 25, properties.end_value: 75 }  # Ordered endpoints.
+      when: [{ trigger: { type: value_changed, target: start_handle }, data: { value: 90 } }]  # Drag across.
+      expect:  # Only the pair changes.
+        - { type: event, event: range_changed, count: 1, payload: { start_value: 75, end_value: 75 } }  # Clamped.
+        - { type: value, ref: properties.start_value, equals: 25 }  # No local commit.
+  visual:  # Track geometry.
+    - name: lower_indicator  # Dragging a range.
+      description: Center the label above the captured lower handle.  # One label per slider.
+      viewport: { width: 320, height: 180 }  # Logical pixels.
+      given: { properties.variant: range, state.start_pressed: true, state.indicator_start: true }  # Default endpoints.
+      expect:  # Center at the quarter point of the usable track.
+        - { target: value_indicator, path: style.scale, equals: 1 }  # Fully expanded.
+        - { target: value_indicator, path: style.opacity, equals: 1 }  # Fully opaque.
+        - { target: value_indicator, path: layout.offset_x, equals: -56 }  # Relative to midpoint.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rounding.
+    - name: left_of_center  # Centered slider.
+      description: Fill from the midpoint to a lower value.  # Left side.
+      viewport: { width: 320, height: 180 }  # Logical pixels.
+      given: { properties.variant: centered, properties.value: 25 }  # Quarter position.
+      expect:  # Left of midpoint.
+        - { target: active_track, path: layout.offset_x, equals: 70 }  # Thumb plus gap.
+        - { target: active_track, path: layout.width, equals: 50 }  # Ends at 120.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rounding.
+    - name: interval  # Range.
+      description: Fill between two handles.  # Inner selection.
+      viewport: { width: 320, height: 180 }  # Logical pixels.
+      given: { properties.variant: range }  # Default pair.
+      expect:  # Two gaps.
+        - { target: start_handle, path: visible, equals: true }  # Both handles.
+        - { target: active_track, path: layout.width, equals: 100 }  # 112 minus both gaps.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rounding.
+    - name: midpoint  # Default slider.
+      description: Center the handle with equal tracks.  # Four-pixel gaps.
+      viewport: { width: 320, height: 180 }  # Logical pixels.
+      given: { properties.value: 50 }  # Halfway.
+      expect:  # Midpoint geometry.
+        - { target: handle, path: layout.offset_x, equals: 118 }  # Left edge.
+        - { target: active_track, path: layout.width, equals: 114 }  # Active span.
+        - { target: inactive_track, path: layout.width, equals: 114 }  # Remaining span.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rounding.

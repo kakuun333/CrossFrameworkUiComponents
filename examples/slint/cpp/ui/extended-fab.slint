@@ -1,0 +1,80 @@
+import { Theme } from "theme.slint";
+import { ActivationArea } from "activation-area.slint";
+import { PressFeedback } from "press-feedback.slint";
+
+export enum ExtendedFabVariant { small, medium, large }
+
+export component ExtendedFab inherits Rectangle {
+    in property <ExtendedFabVariant> variant: small;
+    in property <string> label: "Save changes";
+    in property <image> icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/check.svg");
+    in property <bool> expanded: true;
+    in property <bool> disabled;
+    callback activated();
+
+    private property <{side: length, radius: length, icon: length, inset: length, gap: length, font: length, line: length}> metrics:
+        variant == ExtendedFabVariant.small ? {side: 56px, radius: 16px, icon: 24px, inset: 16px, gap: 8px, font: 16px, line: 24px} :
+        variant == ExtendedFabVariant.medium ? {side: 80px, radius: 20px, icon: 28px, inset: 26px, gap: 16px, font: 22px, line: 28px} :
+        {side: 96px, radius: 28px, icon: 32px, inset: 28px, gap: 20px, font: 24px, line: 32px};
+    private property <color> ink: disabled ? Theme.on-surface.with-alpha(0.38) : Theme.on-primary-container;
+    private property <bool> raised: input.hovered && !input.pressed && !input.keyboard-pressed && !input.keyboard-focus;
+    // Fast Spatial and Fast Effects use different spring periods. Never shrink the hit area below a square.
+    private property <float> progress: expanded ? 1 : 0;
+    animate progress { duration: 222ms; easing: spring(0.4); }
+    private property <length> natural: 2 * metrics.inset + metrics.icon + metrics.gap + caption.preferred-width;
+    width: metrics.side + max(0, progress) * (natural - metrics.side);
+    height: metrics.side;
+    border-radius: metrics.radius;
+    background: disabled ? Theme.on-surface.with-alpha(0.12) : Theme.primary-container;
+    drop-shadow-color: disabled ? transparent : #00000033;
+    drop-shadow-offset-y: raised ? 4px : 3px;
+    drop-shadow-blur: raised ? 12px : 8px;
+    animate drop-shadow-offset-y, drop-shadow-blur { duration: 102ms; easing: spring(0); }
+    accessible-role: button;
+    accessible-label: label;
+    accessible-enabled: !disabled;
+    accessible-action-default => { if !root.disabled { root.activated(); } }
+    forward-focus: input;
+
+    feedback := PressFeedback {
+        border-radius: root.border-radius;
+        ink: root.ink;
+        disabled: root.disabled;
+        hovered: input.hovered;
+        pressed: input.pressed || input.keyboard-pressed || input.keyboard-focus;
+        pressed-opacity: 0.1;
+    }
+    Rectangle {
+        clip: true;
+        border-radius: root.border-radius;
+        glyph := Image {
+            x: root.metrics.inset + (1 - clamp(root.progress, 0, 1)) * ((root.height - self.width) / 2 - root.metrics.inset);
+            y: (root.height - self.height) / 2;
+            width: root.metrics.icon;
+            height: self.width;
+            source: root.icon;
+            colorize: root.ink;
+            accessible-role: none;
+        }
+        caption := Text {
+            x: glyph.x + glyph.width + root.metrics.gap;
+            y: (root.height - self.height) / 2;
+            height: root.metrics.line;
+            width: self.preferred-width;
+            text: root.label;
+            font-family: "Inter";
+            font-size: root.metrics.font;
+            font-weight: root.variant == ExtendedFabVariant.small ? 500 : 400;
+            vertical-alignment: center;
+            color: root.ink;
+            opacity: root.expanded ? 1 : 0;
+            animate opacity { duration: 102ms; easing: spring(0); }
+            accessible-role: none;
+        }
+    }
+    input := ActivationArea {
+        enabled: !root.disabled;
+        press-started(px, py) => { feedback.ripple(px, py); }
+        activated => { root.activated(); }
+    }
+}

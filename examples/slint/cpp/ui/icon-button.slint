@@ -1,0 +1,113 @@
+import { Theme } from "theme.slint";
+import { ActivationArea } from "activation-area.slint";
+import { PressFeedback } from "press-feedback.slint";
+
+export enum IconButtonVariant { default, toggle }
+export enum IconButtonColor { filled, tonal, outlined, standard }
+export enum IconButtonSize { extra-small, small, medium, large, extra-large }
+export enum IconButtonWidth { narrow, default, wide }
+export enum IconButtonShape { round, square }
+
+struct Metrics {
+    normal: length, narrow: length, wide: length, icon: length,
+    square: length, pressed: length, stroke: length,
+}
+
+export component IconButton inherits Rectangle {
+    in property <IconButtonVariant> variant: default;
+    in property <IconButtonColor> color-option: filled;
+    in property <IconButtonSize> size: small;
+    in property <IconButtonWidth> width-option: default;
+    in property <IconButtonShape> shape: round;
+    in property <string> label: "Bookmark";
+    in property <image> icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/bookmark-outline.svg");
+    in property <image> selected-icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/bookmark-filled.svg");
+    in property <bool> selected;
+    in property <bool> disabled;
+    callback activated();
+    callback selected-changed(bool);
+
+    private property <Metrics> metrics:
+        size == IconButtonSize.extra-small ? { normal: 32px, narrow: 28px, wide: 40px, icon: 20px, square: 12px, pressed: 8px, stroke: 1px } :
+        size == IconButtonSize.small ? { normal: 40px, narrow: 32px, wide: 52px, icon: 24px, square: 12px, pressed: 8px, stroke: 1px } :
+        size == IconButtonSize.medium ? { normal: 56px, narrow: 48px, wide: 72px, icon: 24px, square: 16px, pressed: 12px, stroke: 1px } :
+        size == IconButtonSize.large ? { normal: 96px, narrow: 64px, wide: 128px, icon: 32px, square: 28px, pressed: 16px, stroke: 2px } :
+        { normal: 136px, narrow: 104px, wide: 184px, icon: 40px, square: 28px, pressed: 16px, stroke: 3px };
+    private property <bool> toggle: variant == IconButtonVariant.toggle;
+    private property <bool> chosen: toggle && selected;
+    private property <bool> round-shape: (shape == IconButtonShape.round) != chosen;
+    private property <bool> pressing: !disabled && (input.pressed || input.keyboard-pressed);
+    private property <bool> outlined: color-option == IconButtonColor.outlined;
+    private property <bool> standard: color-option == IconButtonColor.standard;
+    private property <bool> tonal: color-option == IconButtonColor.tonal;
+    private property <color> ink: disabled ? Theme.on-surface
+        : standard ? (chosen ? Theme.primary : Theme.on-surface-variant)
+        : outlined ? (chosen ? Theme.inverse-on-surface : Theme.on-surface-variant)
+        : tonal ? (chosen ? Theme.on-secondary : Theme.on-secondary-container)
+        : toggle && !chosen ? Theme.on-surface-variant : Theme.on-primary;
+    private property <color> fill: disabled ? (standard || outlined ? transparent : Theme.on-surface)
+        : standard ? transparent
+        : outlined ? (chosen ? Theme.inverse-surface : transparent)
+        : tonal ? (chosen ? Theme.secondary : Theme.secondary-container)
+        : toggle && !chosen ? Theme.surface-container : Theme.primary;
+
+    width: max(48px, surface.width);
+    height: max(48px, surface.height);
+    forward-focus: input;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-enabled: !disabled;
+    accessible-checkable: toggle;
+    accessible-checked: chosen;
+    accessible-action-default => { root.activate(); }
+
+    function activate() {
+        if !root.disabled {
+            if root.toggle { root.selected-changed(!root.selected); }
+            else { root.activated(); }
+        }
+    }
+
+    surface := Rectangle {
+        width: root.width-option == IconButtonWidth.narrow ? root.metrics.narrow
+            : root.width-option == IconButtonWidth.wide ? root.metrics.wide : root.metrics.normal;
+        height: root.metrics.normal;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        border-radius: root.pressing ? root.metrics.pressed : root.round-shape ? self.height / 2 : root.metrics.square;
+        animate border-radius { duration: 222ms; easing: spring(0.4); enabled: !root.disabled; }
+        Rectangle {
+            background: root.fill;
+            border-radius: parent.border-radius;
+            border-width: root.outlined && (!root.chosen || root.disabled) ? root.metrics.stroke : 0px;
+            border-color: root.disabled ? Theme.on-surface : Theme.outline-variant;
+            opacity: root.disabled ? 0.1 : 1;
+            animate background { duration: 102ms; easing: spring(0); enabled: !root.disabled; }
+        }
+        feedback := PressFeedback {
+            border-radius: parent.border-radius;
+            ink: root.ink;
+            pressed-opacity: 0.1;
+            hovered: input.hovered;
+            pressed: root.pressing || input.keyboard-focus;
+            disabled: root.disabled;
+        }
+        Image {
+            width: root.metrics.icon;
+            height: self.width;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            source: root.chosen ? root.selected-icon : root.icon;
+            colorize: root.ink;
+            opacity: root.disabled ? 0.38 : 1;
+            accessible-role: none;
+        }
+    }
+    input := ActivationArea {
+        enabled: !root.disabled;
+        press-started(px, py) => {
+            feedback.ripple(clamp(px - surface.x, 0px, surface.width), clamp(py - surface.y, 0px, surface.height));
+        }
+        activated => { root.activate(); }
+    }
+}

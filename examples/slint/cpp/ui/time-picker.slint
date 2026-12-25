@@ -1,0 +1,401 @@
+import { Theme } from "theme.slint";
+import { ScrollField } from "scroll-field.slint";
+import { Button } from "button.slint";
+import { ActivationArea } from "activation-area.slint";
+
+export enum TimePickerVariant { scroll, dial, input }
+export enum TimeFormat { twelve-hour, twenty-four-hour }
+
+component TimeKey inherits Rectangle {
+    in property <string> label;
+    in property <string> name: label;
+    in property <bool> selected;
+    in property <bool> disabled;
+    in property <bool> period;
+    callback activated();
+    accessible-role: button;
+    accessible-label: name;
+    accessible-enabled: !disabled;
+    accessible-action-default => { if !disabled { root.activated(); } }
+    background: selected ? (period ? Theme.tertiary-container : Theme.primary-container)
+        : period ? transparent : Theme.surface-container-highest;
+    border-radius: period ? 0px : 8px;
+    animate background { duration: 157ms; easing: spring(0); }
+    Rectangle {
+        border-radius: root.border-radius;
+        border-width: area.keyboard-focus ? 2px : 0px;
+        border-color: Theme.primary;
+        background: area.hovered && !root.disabled ? Theme.on-surface.transparentize(92%) : transparent;
+        Text {
+            text: root.label;
+            font-size: root.period ? 15px : 52px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            color: root.selected ? (root.period ? Theme.on-tertiary-container : Theme.on-primary-container) : Theme.on-surface;
+        }
+    }
+    area := ActivationArea {
+        enabled: !root.disabled;
+        activated => { root.activated(); }
+    }
+}
+
+component TimeInput inherits Rectangle {
+    in property <string> label;
+    in property <int> value;
+    in property <int> minimum;
+    in property <int> maximum;
+    in property <bool> disabled;
+    in property <bool> active;
+    callback changed-value(int);
+    callback next();
+    public function start() { editor.focus(); editor.select-all(); }
+    private property <string> padded: (value < 10 ? "0" : "") + value;
+    out property <bool> valid: !active || (editor.text.is-float() && editor.text.character-count <= 2
+        && editor.text.to-float() >= minimum && editor.text.to-float() <= maximum
+        && editor.text.to-float() == round(editor.text.to-float()));
+    function reset() { editor.text = root.padded; }
+    changed value => { if !editor.has-focus && root.valid { root.reset(); } }
+    changed active => { root.reset(); }
+    changed disabled => { root.reset(); }
+    init => { root.reset(); }
+    visible: active;
+    width: 96px;
+    height: 80px;
+    border-radius: 8px;
+    background: editor.has-focus ? Theme.primary-container : Theme.surface-container-highest;
+    border-width: !valid || editor.has-focus ? 2px : 0px;
+    border-color: valid ? Theme.primary : Theme.error;
+    editor := TextInput {
+        enabled: root.active && !root.disabled;
+        width: parent.width;
+        height: parent.height;
+        accessible-label: root.label;
+        input-type: number;
+        font-size: 52px;
+        color: self.has-focus ? Theme.on-primary-container : Theme.on-surface;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        changed has-focus => {
+            if self.has-focus { self.select-all(); }
+            else if root.valid { root.reset(); }
+        }
+        edited => { if root.valid { root.changed-value(round(self.text.to-float())); } }
+        accepted => { if root.valid { root.next(); } }
+    }
+    Text {
+        y: 84px;
+        color: root.valid ? Theme.on-surface-variant : Theme.error;
+        font-size: 12px;
+        text: root.valid ? root.label : root.minimum + "–" + root.maximum;
+    }
+}
+
+component ClockLabels inherits Rectangle {
+    in property <float> fade;
+    in property <bool> twelve;
+    in property <color> ink;
+    for layer in 2: Rectangle {
+        opacity: layer == 0 ? 1 - root.fade : root.fade;
+        for n in (layer == 0 && !root.twelve ? 24 : 12): Text {
+            private property <int> number: layer == 1 ? n * 5 : n == 12 ? 0 : n == 0 ? 12 : n;
+            private property <length> distance: n < 12 ? 101px : 66px;
+            x: 110px + sin(n * 30deg) * distance;
+            y: 110px - cos(n * 30deg) * distance;
+            width: 36px; height: 36px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            font-size: 16px;
+            font-weight: 500;
+            text: ((layer == 1 && number < 10) || number == 0 ? "0" : "") + number;
+            color: root.ink;
+        }
+    }
+}
+
+component ClockFace inherits FocusScope {
+    in property <bool> minutes;
+    in property <bool> twelve;
+    in property <int> hour;
+    in property <int> minute;
+    callback pick(int);
+    callback advance();
+    width: 256px;
+    height: 256px;
+    private property <int> current: minutes ? minute : hour;
+    private property <int> minimum: !minutes && twelve ? 1 : 0;
+    private property <int> maximum: minutes ? 59 : twelve ? 12 : 23;
+    private property <bool> inner: !minutes && !twelve && (hour == 0 || hour > 12);
+    private property <angle> target: minutes ? minute * 6deg : hour * 30deg;
+    private property <angle> turn;
+    private property <length> radius: inner ? 66px : 101px;
+    private property <bool> dragging;
+    private property <bool> waiting;
+    private property <float> fade: minutes ? 1 : 0;
+    animate fade { duration: 157ms; easing: spring(0); }
+    animate radius, turn { enabled: !root.dragging; duration: 322ms; easing: spring(0.2); }
+    init => { turn = target; }
+    changed target => { turn = target + round((turn - target) / 360deg) * 360deg; }
+    changed enabled => { waiting = false; dragging = false; }
+    changed visible => { waiting = false; dragging = false; }
+    public function cancel-delay() { waiting = false; }
+    Timer {
+        interval: 422ms;
+        running: root.waiting && root.visible && root.enabled;
+        triggered => { root.waiting = false; root.advance(); }
+    }
+    accessible-role: slider;
+    accessible-label: minutes ? "Minutes" : "Hours";
+    accessible-value: current;
+    accessible-value-minimum: minimum;
+    accessible-value-maximum: maximum;
+    accessible-action-increment => { if self.enabled { self.step(1); } }
+    accessible-action-decrement => { if self.enabled { self.step(-1); } }
+    function step(delta: int) {
+        waiting = false;
+        let count = maximum - minimum + 1;
+        pick(minimum + mod(current - minimum + delta + count, count));
+    }
+    key-pressed(event) => {
+        if event.text == Key.UpArrow || event.text == Key.RightArrow { root.step(1); }
+        else if event.text == Key.DownArrow || event.text == Key.LeftArrow { root.step(-1); }
+        else if event.text == Key.Home { root.waiting = false; root.pick(root.minimum); }
+        else if event.text == Key.End { root.waiting = false; root.pick(root.maximum); }
+        else if event.text == Key.Return || event.text == " " { root.waiting = false; root.advance(); }
+        else { return reject; }
+        return accept;
+    }
+
+    function point(x: length, y: length) -> bool {
+        let dx = (x - 128px) / 1px;
+        let dy = (y - 128px) / 1px;
+        let squared = dx * dx + dy * dy;
+        if squared < 400 { return false; }
+        let a = atan2(dx, -dy) + 360deg;
+        let tick = mod(round(a / 30deg), 12);
+        if minutes { pick(dragging ? mod(round(a / 6deg), 60) : tick * 5); }
+        else if !twelve && squared < 83.5 * 83.5 { pick(tick == 0 ? 0 : tick + 12); }
+        else { pick(tick == 0 ? 12 : tick); }
+        return true;
+    }
+
+    Rectangle {
+        background: Theme.surface-container-highest;
+        border-radius: 128px;
+        border-width: root.has-focus && !pointer.pressed ? 2px : 0px;
+        border-color: Theme.primary;
+        Path {
+            width: 256px;
+            height: 256px;
+            stroke: Theme.primary;
+            stroke-width: 2px;
+            MoveTo { x: 128; y: 128; }
+            LineTo { x: 128 + sin(root.turn) * (root.radius / 1px); y: 128 - cos(root.turn) * (root.radius / 1px); }
+        }
+        Rectangle { width: 8px; height: 8px; border-radius: 4px; background: Theme.primary; }
+        selector := Rectangle {
+            x: 104px + sin(root.turn) * root.radius;
+            y: 104px - cos(root.turn) * root.radius;
+            width: 48px; height: 48px;
+            background: Theme.primary;
+            border-radius: 24px;
+            if root.minutes && mod(root.minute, 5) != 0: Rectangle {
+                width: 8px; height: 8px; border-radius: 4px; background: Theme.on-primary;
+            }
+        }
+        ClockLabels { fade: root.fade; twelve: root.twelve; ink: Theme.on-surface; }
+        // Keep the part of a numeral under the hand legible even between five-minute ticks.
+        Rectangle {
+            x: selector.x; y: selector.y;
+            width: 48px; height: 48px;
+            border-radius: 24px;
+            clip: true;
+            ClockLabels {
+                x: -parent.x; y: -parent.y;
+                width: 256px; height: 256px;
+                fade: root.fade;
+                twelve: root.twelve;
+                ink: Theme.on-primary;
+            }
+        }
+    }
+    pointer := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: MouseCursor.pointer;
+        pointer-event(event) => {
+            if event.kind == down && event.button == left {
+                root.focus();
+                root.waiting = false;
+                root.dragging = false;
+            } else if event.kind == up && event.button == left {
+                if root.point(self.mouse-x, self.mouse-y) && !root.minutes {
+                    if root.dragging { root.advance(); }
+                    else { root.waiting = true; }
+                }
+                root.dragging = false;
+            } else if event.kind == cancel { root.dragging = false; }
+        }
+        moved => {
+            if self.pressed && (abs(self.mouse-x - self.pressed-x) >= 4px || abs(self.mouse-y - self.pressed-y) >= 4px) {
+                root.dragging = true;
+                root.point(self.mouse-x, self.mouse-y);
+            }
+        }
+    }
+}
+
+export component TimePicker inherits Rectangle {
+    in property <int> hour: 9;
+    in property <int> minute: 30;
+    in property <TimePickerVariant> variant: scroll;
+    in property <TimeFormat> format: twelve-hour;
+    in property <Orientation> orientation: vertical;
+    in property <bool> disabled;
+    in property <string> accessible-name: "Select time";
+    callback time-changed(int, int);
+    out property <bool> valid: hours.valid && minutes.valid;
+    private property <bool> twelve: format == TimeFormat.twelve-hour;
+    private property <bool> pm: hour >= 12;
+    private property <int> shown: twelve ? mod(hour + 11, 12) + 1 : hour;
+    private property <bool> keyboard;
+    private property <bool> editing: keyboard || variant == TimePickerVariant.input;
+    private property <bool> dial: variant == TimePickerVariant.dial && !editing;
+    private property <bool> minute-mode;
+    private property <bool> side: orientation == Orientation.horizontal && self.width >= 520px && dial;
+    private property <bool> below: twelve && (orientation == Orientation.horizontal || self.width < 280px);
+    private property <length> fields-height: editing ? 104px : dial ? 80px : 120px;
+    private property <length> controls-height: fields-height + (below ? 60px : 0px);
+    private property <length> body-height: side ? 256px : controls-height + (dial ? 276px : 0px);
+    min-width: dial ? 256px : 212px;
+    preferred-width: orientation == Orientation.horizontal && dial ? 536px : 300px;
+    height: body-height + (variant == TimePickerVariant.input ? 0px : 56px);
+    accessible-role: groupbox;
+    accessible-label: accessible-name;
+    accessible-enabled: !disabled;
+    opacity: disabled ? 0.38 : 1;
+    function reset() { face.cancel-delay(); keyboard = false; minute-mode = false; }
+    changed variant => { reset(); }
+    changed format => { reset(); }
+    changed disabled => { reset(); }
+    function propose(h: int, m: int) {
+        if !disabled && (h != hour || m != minute) && h >= 0 && h <= 23 && m >= 0 && m <= 59 {
+            time-changed(h, m);
+        }
+    }
+    function choose-hour(n: int) { propose(twelve ? mod(n, 12) + (pm ? 12 : 0) : n, minute); }
+    controls := Rectangle {
+        width: 212px + (root.twelve && !root.below ? 62px : 0px);
+        height: root.controls-height;
+        x: (root.width - self.width - (root.side ? 280px : 0px)) / 2;
+        y: root.side ? (256px - self.height) / 2 : 0px;
+        for i in 2: Rectangle {
+            width: 96px;
+            height: root.fields-height;
+            x: i * 116px;
+            y: 0px;
+            private property <int> number: i == 0 ? root.shown : root.minute;
+            if root.variant == TimePickerVariant.scroll && !root.editing: ScrollField {
+                accessible-name: i == 0 ? "Hours" : "Minutes";
+                value: parent.number;
+                minimum: i == 0 && root.twelve ? 1 : 0;
+                maximum: i == 1 ? 59 : root.twelve ? 12 : 23;
+                looping: true;
+                min-digits: 2;
+                disabled: root.disabled;
+                value-changed(n) => {
+                    if i == 0 { root.choose-hour(n); } else { root.propose(root.hour, n); }
+                }
+            }
+            if root.dial: TimeKey {
+                label: (parent.number < 10 ? "0" : "") + parent.number;
+                name: (i == 0 ? "Hours " : "Minutes ") + self.label;
+                selected: root.minute-mode == (i == 1);
+                disabled: root.disabled;
+                activated => { face.cancel-delay(); root.minute-mode = i == 1; }
+            }
+        }
+        Text {
+            x: 96px; y: 0px;
+            width: 20px;
+            height: root.editing ? 80px : root.fields-height;
+            text: ":";
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            font-size: 48px;
+            color: Theme.on-surface;
+        }
+        hours := TimeInput {
+            x: 0px; y: 0px;
+            active: root.editing;
+            disabled: root.disabled;
+            label: "Hours";
+            minimum: root.twelve ? 1 : 0;
+            maximum: root.twelve ? 12 : 23;
+            value: root.shown;
+            changed-value(n) => { root.choose-hour(n); }
+            next => { minutes.start(); }
+        }
+        minutes := TimeInput {
+            x: 116px; y: 0px;
+            active: root.editing;
+            disabled: root.disabled;
+            label: "Minutes";
+            maximum: 59;
+            value: root.minute;
+            changed-value(n) => { root.propose(root.hour, n); }
+        }
+        if root.twelve: Rectangle {
+            x: root.below ? 10px : 224px;
+            y: root.below ? root.fields-height + 12px : (root.editing ? 0px : (root.fields-height - 80px) / 2);
+            width: root.below ? 192px : 50px;
+            height: root.below ? 48px : 80px;
+            border-radius: 8px;
+            clip: true;
+            for i in 2: TimeKey {
+                width: root.below ? 96px : 50px;
+                height: root.below ? 48px : 40px;
+                x: root.below ? i * 96px : 0px;
+                y: root.below ? 0px : i * 40px;
+                period: true;
+                label: i == 0 ? "AM" : "PM";
+                selected: root.pm == (i == 1);
+                disabled: root.disabled;
+                activated => { root.propose(mod(root.hour, 12) + i * 12, root.minute); }
+            }
+            Rectangle { border-width: 1px; border-color: Theme.outline; border-radius: 8px; }
+            Rectangle {
+                background: Theme.outline;
+                width: root.below ? 1px : parent.width;
+                height: root.below ? parent.height : 1px;
+            }
+        }
+    }
+    face := ClockFace {
+        x: root.side ? controls.x + controls.width + 24px : (root.width - 256px) / 2;
+        y: root.side ? 0px : root.controls-height + 20px;
+        visible: root.dial;
+        enabled: root.dial && !root.disabled;
+        hour: root.shown;
+        minute: root.minute;
+        twelve: root.twelve;
+        minutes: root.minute-mode;
+        pick(n) => {
+            if root.minute-mode { root.propose(root.hour, n); } else { root.choose-hour(n); }
+        }
+        advance => { root.minute-mode = !root.minute-mode; }
+    }
+    if root.variant != TimePickerVariant.input: Button {
+        x: (root.width - self.width) / 2;
+        y: root.body-height + 8px;
+        width: 132px;
+        height: 48px;
+        label: !root.editing ? "Enter time" : root.variant == TimePickerVariant.dial ? "Use dial" : "Use scroll";
+        color-option: text;
+        disabled: root.disabled;
+        activated => {
+            face.cancel-delay();
+            root.keyboard = !root.keyboard;
+            if root.editing { hours.start(); }
+        }
+    }
+}
