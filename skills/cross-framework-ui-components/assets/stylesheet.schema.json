@@ -1,0 +1,218 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UI stylesheet",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": "1.0"
+    },
+    "tokens": {
+      "type": "string",
+      "pattern": "^.+\\.ya?ml$"
+    },
+    "styles": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/rule"
+      },
+      "minProperties": 1
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "styles"
+  ],
+  "$defs": {
+    "rule": {
+      "type": "object",
+      "properties": {
+        "style": {
+          "type": "object"
+        },
+        "layout": {
+          "type": "object"
+        },
+        "extends": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "states": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/declarations"
+          },
+          "minProperties": 1
+        },
+        "transitions": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "duration": {
+                "type": [
+                  "integer",
+                  "string"
+                ]
+              },
+              "easing": {
+                "type": "string",
+                "enum": [
+                  "linear",
+                  "ease_in",
+                  "ease_out",
+                  "ease_in_out",
+                  "standard_accelerate",
+                  "standard_decelerate",
+                  "expressive_spatial",
+                  "expressive_fast_spatial",
+                  "expressive_effects",
+                  "expressive_fast_effects"
+                ],
+                "description": "Normalized easing curve."
+              },
+              "respect_reduced_motion": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "duration",
+              "easing"
+            ]
+          }
+        }
+      },
+      "minProperties": 1,
+      "propertyNames": {
+        "enum": [
+          "style",
+          "layout",
+          "extends",
+          "states",
+          "transitions",
+          "align",
+          "align_self",
+          "anchor_x",
+          "anchor_y",
+          "background_color",
+          "background_fit",
+          "background_image",
+          "border_color",
+          "border_radius",
+          "border_width",
+          "column_span",
+          "corner_radius",
+          "cursor",
+          "font_size",
+          "foreground_color",
+          "gap",
+          "grid_column",
+          "grid_columns",
+          "grid_row",
+          "grid_rows",
+          "grow",
+          "height",
+          "justify",
+          "margin",
+          "max_height",
+          "max_width",
+          "min_height",
+          "min_width",
+          "mode",
+          "offset_x",
+          "offset_y",
+          "opacity",
+          "overflow",
+          "padding",
+          "padding_horizontal",
+          "padding_vertical",
+          "position",
+          "row_span",
+          "shadow",
+          "shrink",
+          "text_color",
+          "typography",
+          "width",
+          "wrap",
+          "z_index"
+        ]
+      }
+    },
+    "declarations": {
+      "type": "object",
+      "properties": {
+        "style": {
+          "type": "object"
+        },
+        "layout": {
+          "type": "object"
+        }
+      },
+      "minProperties": 1,
+      "propertyNames": {
+        "enum": [
+          "style",
+          "layout",
+          "align",
+          "align_self",
+          "anchor_x",
+          "anchor_y",
+          "background_color",
+          "background_fit",
+          "background_image",
+          "border_color",
+          "border_radius",
+          "border_width",
+          "column_span",
+          "corner_radius",
+          "cursor",
+          "font_size",
+          "foreground_color",
+          "gap",
+          "grid_column",
+          "grid_columns",
+          "grid_row",
+          "grid_rows",
+          "grow",
+          "height",
+          "justify",
+          "margin",
+          "max_height",
+          "max_width",
+          "min_height",
+          "min_width",
+          "mode",
+          "offset_x",
+          "offset_y",
+          "opacity",
+          "overflow",
+          "padding",
+          "padding_horizontal",
+          "padding_vertical",
+          "position",
+          "row_span",
+          "shadow",
+          "shrink",
+          "text_color",
+          "typography",
+          "width",
+          "wrap",
+          "z_index"
+        ]
+      }
+    }
+  }
+}

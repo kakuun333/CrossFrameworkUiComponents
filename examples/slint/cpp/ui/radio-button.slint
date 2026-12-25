@@ -1,0 +1,66 @@
+import { ActivationArea } from "activation-area.slint";
+import { Theme } from "theme.slint";
+
+export component RadioButton inherits Rectangle {
+    in property <bool> selected;
+    in property <bool> disabled;
+    in property <string> accessible-name: "Option";
+    in property <bool> tab-stop: true;
+    callback selected-changed(bool);
+
+    width: 48px;
+    height: 48px;
+    forward-focus: input;
+    accessible-role: radio-button;
+    accessible-label: root.accessible-name;
+    accessible-checked: root.selected;
+    accessible-checkable: true;
+    accessible-enabled: !root.disabled;
+    accessible-action-default => { root.request-selection(); }
+    opacity: root.disabled ? 0.38 : 1;
+
+    public function request-selection() {
+        if !root.disabled && !root.selected { root.selected-changed(true); }
+    }
+
+    public function activate-from-label() {
+        input.focus-from-pointer();
+        root.request-selection();
+    }
+
+    private property <bool> active: input.keyboard-focus || input.pressed;
+    private property <color> ink: !root.disabled && root.selected ? Theme.primary : Theme.on-surface;
+    Rectangle {
+        x: 4px;
+        y: 4px;
+        width: 40px;
+        height: 40px;
+        border-radius: 20px;
+        background: root.ink;
+        opacity: root.disabled ? 0 : root.active ? 0.12 : input.hovered ? 0.08 : 0;
+        animate opacity { duration: 100ms; easing: ease-out; enabled: !root.disabled; }
+    }
+    Rectangle {
+        x: 14px;
+        y: 14px;
+        width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        border-width: 2px;
+        border-color: root.disabled || root.selected || root.active || input.hovered ? root.ink : Theme.on-surface-variant;
+    }
+    Rectangle {
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        width: root.selected ? 10px : 0px;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: root.ink;
+        animate width { duration: 150ms; easing: ease-out; enabled: !root.disabled; }
+    }
+    input := ActivationArea {
+        enabled: !root.disabled;
+        focus-on-tab-navigation: root.tab-stop;
+        activated => { root.request-selection(); }
+    }
+}

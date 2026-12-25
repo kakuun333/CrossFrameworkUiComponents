@@ -1,0 +1,110 @@
+# Material 3 carousel. A native list adapter clips and positions each visual.
+schema_version: "1.3.0"  # Shared DSL.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Host palette.
+theme: "@/styles/themes/light.yaml"  # Default palette.
+component:  # Library metadata.
+  name: Carousel  # Public name.
+  description: A scrollable gallery of images or videos with six layouts and optional captions.  # Search summary.
+  category: layout  # Arrange visual content.
+  version: "1.0.0"  # First public contract.
+  tags: [carousel, gallery, media, hero, slideshow]  # Discovery.
+
+tokens:  # Visual and motion constants.
+  primary: { type: color, value: $color_primary, description: Keyboard focus tint on the current image. }  # Keep the caption above the tint.
+  focus_opacity: { type: number, value: 0.10, description: Opacity of the keyboard focus layer. }  # Hide on pointer press and blur.
+  surface: { type: color, value: $color_surface_container_high, description: Placeholder fill. }  # Before the image loads.
+  gap: { type: length, value: 8, description: Space between horizontal masks. }  # Keep gaps constant while dragging.
+  radius: { type: length, value: 16, description: Mask corners. }  # Use square corners for full screen.
+  caption: { type: color, value: "#FFFFFF", description: Caption on the scrim. }  # Independent of theme.
+  scrim: { type: color, value: "#000000AA", description: Bottom of the caption gradient. }  # Fade to transparent above.
+  parallax: { type: number, value: 0.16, description: Extra media extent along the scrolling axis. }  # Disable for reduced motion.
+properties:  # Supply a bounded viewport and an ordered list.
+  layout:  # Select the visual arrangement.
+    type: enum  # One layout at a time.
+    enum_values: [multi_browse, uncontained, uncontained_multi_aspect_ratio, hero, center_aligned_hero, full_screen]  # Material 3 presets.
+    default: multi_browse  # Large, medium and small masks.
+    required: false  # Can be omitted.
+    description: Choose a horizontal gallery or a vertical full-screen pager.  # The latter fills its host.
+  alignment: { type: enum, enum_values: [start, center], default: start, required: false, description: Align the focal item at the start or center where space permits. }  # Center-aligned hero always centers interior items.
+  current_index: { type: integer, default: 0, required: false, description: Zero-based focal item controlled by the host. }  # Clamp to available items.
+  accessible_name: { type: string, default: Gallery, required: false, description: Name for the collection. }  # Announce each position and alt text separately.
+  items:  # The adapter repeats a clipped visual per entry.
+    type: array  # Ordered visual records.
+    required: false  # Sample artwork is available offline.
+    description: Each item has a source image or poster and alt_text. Optional fields are label, aspect_ratio and video.  # Aspect ratio is width divided by height.
+    default:  # Five original landscapes.
+      - { source: "@/components/layout/carousel/alpine.svg", alt_text: Pines beside a blue mountain lake, label: Alpine lake, aspect_ratio: 1.5 }  # alpine artwork.
+      - { source: "@/components/layout/carousel/dunes.svg", alt_text: A red sun above windswept dunes, label: Dune sea, aspect_ratio: 0.8 }  # dunes artwork.
+      - { source: "@/components/layout/carousel/coast.svg", alt_text: A lighthouse on a rocky coast, label: Sea cliffs, aspect_ratio: 1.77 }  # coast artwork.
+      - { source: "@/components/layout/carousel/night.svg", alt_text: Green aurora over the fjord, label: Northern lights, aspect_ratio: 0.65 }  # night artwork.
+      - { source: "@/components/layout/carousel/summit.svg", alt_text: Sunrise on snow-covered peaks, label: First light, aspect_ratio: 1.15 }  # summit artwork.
+slots: {}  # Visuals come from the data model.
+state: {}  # The adapter owns fractional scroll progress while dragging or settling.
+events:  # No implicit navigation or autoplay.
+  current_index_changed:  # Single request after a swipe, wheel step, key or tap.
+    description: Request a different focal item.  # The consumer may reject it.
+    payload:  # Use the same index as items.
+      current_index: { type: integer, required: true, description: Requested zero-based index. }  # Bounded by the adapter.
+
+structure:  # Clip neighboring visuals at the viewport edge.
+  id: viewport  # Clip the scrolling track.
+  kind: container  # Adapter creates media under the track.
+  layout: { mode: column, width: fill, height: 200, overflow: clip }  # The host may constrain height.
+  style: { corner_radius: { ref: tokens.radius }, border_width: 0 }  # Keep the viewport borderless in every focus state.
+  children:  # One native scrolling surface.
+    - id: track  # Repeated items use Image with cover fit or host video frames.
+      kind: container  # For keyboard focus only, overlay primary at focus_opacity on the current image.
+      accessibility: { role: group, name: { ref: properties.accessible_name }, focusable: true }  # Keep focus here while navigating.
+      layout: { mode: row, width: fill, height: fill, gap: { ref: tokens.gap } }  # Horizontal by default.
+variants:  # Item geometry depends on the available extent and drag progress.
+  - name: full_screen  # Immersive vertical layout.
+    description: Page vertically through edge-to-edge items.  # One item per viewport.
+    priority: 1  # Override the horizontal defaults.
+    when: { op: eq, args: [{ ref: properties.layout }, full_screen] }  # Explicit opt-in.
+    overrides:  # Remove clipping radius and inter-item gap.
+      - { target: viewport, layout: { height: fill }, style: { corner_radius: 0 } }  # Fill the available height.
+      - { target: track, layout: { mode: column, gap: 0 } }  # Vertical snap.
+behavior:  # Native adapters translate gestures to a bounded destination.
+  state_management: controlled  # Wait for the host to accept each proposal.
+  interactions:  # Share the same request path for all modalities.
+    - name: navigate  # Reveal an item.
+      description: Request the selected item after clamping to the collection.  # Ignore an empty list and unchanged targets.
+      trigger: { type: value_changed, target: track }  # Native scroll target.
+      when: { op: ne, args: [{ ref: event.value }, { ref: properties.current_index }] }  # Avoid duplicates.
+      actions: [{ type: emit_event, event: current_index_changed, payload: { current_index: { ref: event.value } } }]  # Issue one request.
+animations: []  # The adapter interpolates adjacent masks over 320 ms with ease-out and disables motion on request.
+responsive: []  # Derive mask widths from the measured viewport on every resize.
+accessibility: { focusable: false }  # Only the track accepts Tab, axis arrows, Home and End.
+acceptance:  # Check ownership and geometry.
+  behavior:  # One request per logical move.
+    - name: advance  # Request another item.
+      description: Leave acceptance to the host.  # The property stays unchanged.
+      given: { properties.current_index: 0 }  # First item.
+      when: [{ trigger: { type: value_changed, target: track }, data: { value: 1 } }]  # Next item.
+      expect:  # Check both outcomes.
+        - { type: event, event: current_index_changed, count: 1, payload: { current_index: 1 } }  # One proposal.
+        - { type: value, ref: properties.current_index, equals: 0 }  # No mutation.
+    - name: boundary  # Clamp to the first item.
+      description: Do not repeat a request at the boundary.  # Ignore redundant movement.
+      given: { properties.current_index: 0 }  # Start.
+      when: [{ trigger: { type: value_changed, target: track }, data: { value: 0 } }]  # Same position.
+      expect: [{ type: event, event: current_index_changed, count: 0 }]  # No change.
+  visual:  # Exercise both axes.
+    - name: horizontal  # Horizontal gallery.
+      description: Clip rounded items with even gaps.  # Standard viewport.
+      viewport: { width: 420, height: 240 }  # Logical pixels.
+      given: {}  # Multi-browse.
+      expect:  # Keep focus feedback inside the current item.
+        - { target: viewport, path: style.corner_radius, equals: 16 }  # Rounded clipping.
+        - { target: viewport, path: style.border_width, equals: 0 }  # No focus stroke.
+        - { target: track, path: layout.gap, equals: 8 }  # Stable spacing.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Rounding allowance.
+    - name: vertical  # Full viewport.
+      description: Fill the host without gutters.  # Vertical pages.
+      viewport: { width: 360, height: 640 }  # Portrait.
+      given: { properties.layout: full_screen }  # Vertical variant.
+      expect:  # Preserve a full-bleed image.
+        - { target: viewport, path: style.corner_radius, equals: 0 }  # Square corners.
+        - { target: viewport, path: style.border_width, equals: 0 }  # No focus stroke.
+        - { target: track, path: layout.gap, equals: 0 }  # No gutter.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Rounding allowance.

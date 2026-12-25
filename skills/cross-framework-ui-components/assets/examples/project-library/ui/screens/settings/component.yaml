@@ -1,0 +1,33 @@
+schema_version: "1.3.0"
+component:
+  name: SettingsScreen
+  version: "1.0.0"
+  description: 專案設定畫面
+stylesheets: ["@/styles/stylesheet.yaml"]
+tokens: {}
+properties: {}
+slots: {}
+state: {}
+events:
+  save_requested: { description: 儲存設定, payload: {} }
+structure:
+  id: screen
+  kind: container
+  layout: { mode: column, gap: 12, padding: 16 }
+  children:
+    - id: settings
+      kind: icon
+      asset: "@/icons/settings.svg"
+      layout: { width: 24, height: 24 }
+      accessibility: { role: none, hidden: true }
+    - id: panel
+      kind: component
+      component: ProjectSettings
+      component_events:
+        save_requested: { event: save_requested, payload: {} }
+variants: []
+behavior: { state_management: stateless, interactions: [] }
+animations: []
+responsive: []
+accessibility: { role: group, name: 設定 }
+acceptance: { behavior: [], visual: [] }

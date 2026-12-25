@@ -1,0 +1,46 @@
+schema_version: "1.3.0"
+component:
+  name: PreferenceRow
+  version: "1.0.0"
+  description: A labeled notification switch.
+stylesheets:
+  - "@/styles/stylesheet.yaml"
+  - "@project/styles/stylesheet.yaml"
+tokens: {}
+properties:
+  label: { type: string, default: Email, required: false, description: Channel name. }
+  checked: { type: boolean, default: false, required: false, description: Accepted value. }
+  disabled: { type: boolean, default: false, required: false, description: Lock the switch. }
+slots: {}
+state: {}
+events:
+  changed:
+    description: Request a new preference.
+    payload:
+      enabled: { type: boolean, required: true, description: Proposed value. }
+structure:
+  id: row
+  kind: container
+  layout: { mode: row, width: 264, align: center, justify: space_between }
+  children:
+    - id: caption
+      kind: text
+      classes: [preference_label]
+      text: { ref: properties.label }
+    - id: toggle
+      kind: component
+      component: Switch
+      component_properties:
+        accessible_name: { ref: properties.label }
+        checked: { ref: properties.checked }
+        disabled: { ref: properties.disabled }
+      component_events:
+        checked_changed:
+          event: changed
+          payload: { enabled: checked }
+variants: []
+behavior: { state_management: controlled, interactions: [] }
+animations: []
+responsive: []
+accessibility: { role: group, name: { ref: properties.label } }
+acceptance: { behavior: [], visual: [] }

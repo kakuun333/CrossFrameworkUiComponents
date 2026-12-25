@@ -1,0 +1,200 @@
+# Anchor once per screen, outside the scrollable region and above transient messages.
+schema_version: "1.3.0"  # Shared action contract.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Material palette.
+theme: "@/styles/themes/light.yaml"  # Match the host theme.
+component:  # Library entry.
+  name: FloatingActionButton  # Public component name.
+  description: A persistent floating icon button for the primary action on a screen.  # Discovery summary.
+  version: "1.0.0"  # Initial contract.
+  category: actions  # Single command.
+  tags: [fab, floating_action_button, primary, icon, medium, large]  # Lookup terms.
+
+tokens:  # Expressive primary treatment.
+  primary: { type: color, value: $color_primary, description: Elevated surface. }  # High emphasis.
+  on_primary: { type: color, value: $color_on_primary, description: Icon and feedback. }  # Contrast on the surface.
+properties:  # Scroll position does not change visibility.
+  variant: { type: enum, enum_values: [fab, medium, large], default: fab, required: false, description: Choose the standard or a larger button. }  # Three silhouettes.
+  icon: { type: asset, default: "@/icons/edit.svg", required: false, description: Recognizable monochrome action icon. }  # Tint using the foreground.
+  label: { type: string, default: Edit, required: false, description: Accessible action name and tooltip. }  # Localize with the icon.
+  shown: { type: boolean, default: true, required: false, description: Present when this screen offers the action. }  # Keep mounted through exit.
+slots: {}  # One icon.
+state:  # No selection state.
+  hovered: { type: boolean, default: false, description: Pointer inside. }  # Raise on hover.
+  focused: { type: boolean, default: false, description: Keyboard focus. }  # Draw a focus outline.
+  pressed: { type: boolean, default: false, description: Pointer or key held. }  # Keep the shape stable.
+events:  # Native command.
+  activated: { description: Invoke the primary action once., payload: {} }  # No toggle.
+
+structure:  # Host pins this target 16px from the bottom and trailing safe edges.
+  id: button  # Single focus and input boundary.
+  kind: container  # Keep the target stable while the surface animates.
+  enabled: &shown { ref: properties.shown }  # Block input at the start of exit.
+  layout: { mode: row, width: auto, height: auto, align: center, justify: center }  # Intrinsic square.
+  style: { cursor: pointer }  # Interactive affordance.
+  children:  # Surface is also the ripple clip.
+    - id: surface  # Centered scale and opacity.
+      kind: container  # Group shadow and icon.
+      layout: { mode: row, width: 56, height: 56, align: center, justify: center, overflow: clip }  # Standard FAB.
+      style:  # Elevated primary surface.
+        background_color: { ref: tokens.primary }  # Theme color.
+        corner_radius: 16  # Large corner.
+        scale: 1  # Open endpoint.
+        opacity: 1  # Fully shown.
+        shadow: &rest { color: "#00000026", offset_x: 0, offset_y: 4, blur_radius: 8, spread_radius: 3 }  # Level 3.
+      children:  # Layer feedback below the glyph.
+        - id: feedback  # Host also clips the press ripple here.
+          kind: container  # State layer.
+          layout: { position: absolute, width: fill, height: fill, anchor_x: start, anchor_y: start }  # Match surface.
+          style: { background_color: &ink { ref: tokens.on_primary }, opacity: 0 }  # Clear at rest.
+          accessibility: &decorative { role: none, hidden: true }  # One announcement.
+        - id: glyph  # Center the supplied asset.
+          kind: icon  # Monochrome mask.
+          asset: { ref: properties.icon }  # Match the action.
+          layout: { width: 24, height: 24 }  # Standard icon.
+          style: { foreground_color: *ink }  # On primary.
+          accessibility: *decorative  # Use the control label.
+
+variants:  # Combine one size with current feedback.
+  - name: medium  # Intermediate emphasis.
+    description: Use an 80px surface and a 28px icon.  # Material medium.
+    when: { op: eq, args: [{ ref: properties.variant }, medium] }  # One size at a time.
+    priority: 1  # Geometry.
+    overrides:  # Preserve the square.
+      - { target: surface, layout: { width: 80, height: 80 }, style: { corner_radius: 20 } }  # Large increased.
+      - { target: glyph, layout: { width: 28, height: 28 } }  # Centered.
+  - name: large  # Strongest emphasis.
+    description: Use a 96px surface and a 36px icon.  # Material large.
+    when: { op: eq, args: [{ ref: properties.variant }, large] }  # One size at a time.
+    priority: 2  # Geometry.
+    overrides:  # Preserve the square.
+      - { target: surface, layout: { width: 96, height: 96 }, style: { corner_radius: 28 } }  # Extra large.
+      - { target: glyph, layout: { width: 36, height: 36 } }  # Centered.
+  - name: hover  # Pointer affordance.
+    description: Raise the surface and tint the state layer.  # Leave the icon unchanged.
+    when: { ref: state.hovered }  # Pointer inside.
+    priority: 3  # Below presses.
+    overrides:  # Elevation level 4.
+      - { target: surface, style: { shadow: { color: "#00000026", offset_x: 0, offset_y: 6, blur_radius: 10, spread_radius: 4 } } }  # Hover lift.
+      - { target: feedback, style: { opacity: 0.08 } }  # Light tint.
+  - name: active  # Press or keyboard focus.
+    description: Restore resting elevation and strengthen the state layer.  # Keep the same corners.
+    when: { op: or, args: [{ ref: state.pressed }, { ref: state.focused }] }  # Input in progress.
+    priority: 4  # Override hover.
+    overrides:  # Emphasize the action.
+      - { target: surface, style: { shadow: *rest } }  # Level 3.
+      - { target: feedback, style: { opacity: 0.1 } }  # Strong tint.
+  - name: hidden  # Exit without changing layout.
+    description: Shrink to one fifth and fade out.  # Reverse to re-enter.
+    when: &hidden { op: not, args: [*shown] }  # Host no longer offers the action.
+    priority: 5  # Override all states.
+    overrides:  # Remove interaction immediately.
+      - { target: surface, style: { scale: 0.2, opacity: 0 } }  # Match the Compose target scale.
+      - { target: feedback, style: { opacity: 0 } }  # Clear state layer.
+
+behavior:  # Handle pointer, keyboard and assistive activation once.
+  state_management: controlled  # Host decides when to show and what to do.
+  interactions:  # Keep the action independent from visual feedback.
+    - name: activate  # Single command.
+      description: Invoke the action on activation.  # Pointer or keyboard.
+      trigger: &activate { type: activate, target: button }  # Native activation.
+      when: *shown  # Ignore hidden requests.
+      actions: [{ type: emit_event, event: activated, payload: {} }]  # No toggle.
+    - name: pointer_enter  # pointer feedback.
+      description: Start the hovered state.  # Presentation only.
+      trigger: { type: pointer_enter, target: button }  # One input boundary.
+      actions:  # Keep the public action separate.
+        - { type: set_state, state: hovered, value: true }  # Update feedback.
+    - name: pointer_leave  # pointer feedback.
+      description: End the hovered state.  # Presentation only.
+      trigger: { type: pointer_leave, target: button }  # One input boundary.
+      actions:  # Keep the public action separate.
+        - { type: set_state, state: hovered, value: false }  # Update feedback.
+        - { type: set_state, state: pressed, value: false }  # Cancel any unfinished press.
+    - name: focus_in  # focus feedback.
+      description: Start the focused state.  # Presentation only.
+      trigger: { type: focus_in, target: button }  # One input boundary.
+      actions:  # Keep the public action separate.
+        - { type: set_state, state: focused, value: true }  # Update feedback.
+    - name: focus_out  # focus feedback.
+      description: End the focused state.  # Presentation only.
+      trigger: { type: focus_out, target: button }  # One input boundary.
+      actions:  # Keep the public action separate.
+        - { type: set_state, state: focused, value: false }  # Update feedback.
+        - { type: set_state, state: pressed, value: false }  # Cancel any unfinished press.
+    - name: pointer_down  # pointer feedback.
+      description: Start the pressed state.  # Presentation only.
+      trigger: { type: pointer_down, target: button }  # One input boundary.
+      actions:  # Keep the public action separate.
+        - { type: set_state, state: pressed, value: true }  # Update feedback.
+    - name: pointer_up  # pointer feedback.
+      description: End the pressed state.  # Presentation only.
+      trigger: { type: pointer_up, target: button }  # One input boundary.
+      actions:  # Keep the public action separate.
+        - { type: set_state, state: pressed, value: false }  # Update feedback.
+    - name: cancel  # cancel feedback.
+      description: End the pressed state.  # Presentation only.
+      trigger: { type: cancel, target: button }  # One input boundary.
+      actions:  # Keep the public action separate.
+        - { type: set_state, state: pressed, value: false }  # Update feedback.
+    - name: space_down  # space feedback.
+      description: Start the pressed state.  # Presentation only.
+      trigger: { type: key_down, target: button, key: space }  # One input boundary.
+      actions:  # Keep the public action separate.
+        - { type: set_state, state: pressed, value: true }  # Update feedback.
+    - name: space_up  # space feedback.
+      description: End the pressed state.  # Presentation only.
+      trigger: { type: key_up, target: button, key: space }  # One input boundary.
+      actions:  # Keep the public action separate.
+        - { type: set_state, state: pressed, value: false }  # Update feedback.
+    - name: enter_down  # enter feedback.
+      description: Start the pressed state.  # Presentation only.
+      trigger: { type: key_down, target: button, key: enter }  # One input boundary.
+      actions:  # Keep the public action separate.
+        - { type: set_state, state: pressed, value: true }  # Update feedback.
+    - name: enter_up  # enter feedback.
+      description: End the pressed state.  # Presentation only.
+      trigger: { type: key_up, target: button, key: enter }  # One input boundary.
+      actions:  # Keep the public action separate.
+        - { type: set_state, state: pressed, value: false }  # Update feedback.
+animations:  # Material expressive springs, sampled for web.
+  - { target: surface, properties: [style.scale], duration_ms: 320, easing: expressive_fast_spatial, respect_reduced_motion: true }  # Overshoot only geometry.
+  - { target: surface, properties: [style.opacity, style.shadow], duration_ms: 160, easing: expressive_fast_effects, respect_reduced_motion: true }  # Fade and lift.
+  - { target: feedback, properties: [style.opacity], duration_ms: 160, easing: expressive_fast_effects, respect_reduced_motion: true }  # State layer.
+responsive: []  # Host selects a variant, independent of scrolling.
+accessibility:  # One named action.
+  role: button  # Native button semantics.
+  name: { ref: properties.label }  # Same as tooltip.
+  hidden: *hidden  # Omit while hidden.
+  disabled: *hidden  # Suppress events through exit.
+  focusable: *shown  # Participates in Tab navigation only when shown.
+acceptance:  # Portable expectations.
+  behavior:  # No activation during exit.
+    - name: invoke  # Visible action.
+      description: Activate once.  # No duplicate requests.
+      given: {}  # Shown by default.
+      when: [{ trigger: *activate }]  # Single activation.
+      expect: [{ type: event, event: activated, count: 1 }]  # Exactly once.
+    - name: unavailable  # Hidden boundary.
+      description: Ignore activation while hidden.  # Applies during exit.
+      given: { properties.shown: false }  # Screen has changed.
+      when: [{ trigger: *activate }]  # Stray activation.
+      expect: [{ type: event, event: activated, count: 0 }]  # No command.
+  visual:  # Size matrix.
+    - name: fab_size  # 56px target.
+      description: Check surface, corners and icon.  # Logical pixels.
+      viewport: { width: 360, height: 640 }  # Phone.
+      given: { properties.variant: fab }  # Explicit size.
+      expect: [{ target: surface, path: layout.width, equals: 56 }, { target: surface, path: style.corner_radius, equals: 16 }, { target: glyph, path: layout.width, equals: 24 }]  # Material geometry.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rounding.
+    - name: medium_size  # 80px target.
+      description: Check surface, corners and icon.  # Logical pixels.
+      viewport: { width: 360, height: 640 }  # Phone.
+      given: { properties.variant: medium }  # Explicit size.
+      expect: [{ target: surface, path: layout.width, equals: 80 }, { target: surface, path: style.corner_radius, equals: 20 }, { target: glyph, path: layout.width, equals: 28 }]  # Material geometry.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rounding.
+    - name: large_size  # 96px target.
+      description: Check surface, corners and icon.  # Logical pixels.
+      viewport: { width: 360, height: 640 }  # Phone.
+      given: { properties.variant: large }  # Explicit size.
+      expect: [{ target: surface, path: layout.width, equals: 96 }, { target: surface, path: style.corner_radius, equals: 28 }, { target: glyph, path: layout.width, equals: 36 }]  # Material geometry.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rounding.

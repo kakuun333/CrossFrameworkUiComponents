@@ -1,0 +1,76 @@
+# Material 3 indeterminate loading indicator. Only mount during ongoing work.
+schema_version: "1.3.0"  # Portable component contract.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Shared Material roles.
+theme: "@/styles/themes/light.yaml"  # Allow the host to switch themes.
+component:  # Registry metadata.
+  name: LoadingIndicator  # Public component.
+  description: Seven morphing shapes signal ongoing work of unknown duration.  # Catalog summary.
+  version: "1.0.0"  # Initial version.
+  category: communication  # Non-interactive status.
+  tags: [loading, indeterminate, progress, refresh]  # Search terms.
+tokens:  # Keep the rotating shape inside the container.
+  size: { type: length, value: 48, description: Container diameter. }  # Both variants.
+  active_size: { type: length, value: 38, description: Nominal shape diameter. }  # Centered.
+  indicator: { type: color, value: $color_primary, description: Default shape color. }  # Transparent surroundings.
+  container: { type: color, value: $color_primary_container, description: Circular backdrop. }  # Contained only.
+  on_container: { type: color, value: $color_on_primary_container, description: Shape on the backdrop. }  # Paired contrast.
+  morph_interval: { type: number, value: 650, description: Milliseconds between morph starts. }  # Soft burst, nine-sided cookie, pentagon, pill, sunny, four-sided cookie, oval, then repeat.
+  rotation_period: { type: number, value: 4666, description: Milliseconds per continuous clockwise revolution. }  # Independent of the morph cycle.
+  step_angle: { type: number, value: 90, description: Additional clockwise degrees per morph. }  # Driven by the same spring.
+  stiffness: { type: number, value: 200, description: Unit-mass shape spring stiffness. }  # Spatial motion.
+  damping_ratio: { type: number, value: 0.6, description: Shape spring damping ratio. }  # Allow overshoot.
+properties:  # The host owns the task lifecycle and refresh gesture.
+  active: { type: boolean, required: false, default: true, description: Work is pending. }  # Stop immediately on completion, failure or cancellation.
+  variant: { type: enum, enum_values: [default, contained], required: false, default: default, description: Use contained over existing content. }  # Pull to refresh uses contained.
+  accessible_name: { type: string, required: false, default: Loading, description: Localized description of the pending task. }  # Never announce each frame.
+slots: {}  # No interactive children.
+state: {}  # Animation time is presentation-only.
+events: {}  # The indicator never starts or completes work.
+structure:  # The adapter draws a continuously interpolated vector path inside the shape node.
+  id: indicator  # Single semantic element.
+  kind: container  # Circular container.
+  visible: &active { ref: properties.active }  # No idle ornament.
+  layout: { mode: row, align: center, justify: center, width: &size { ref: tokens.size }, height: *size }  # Square bounds.
+  style: { corner_radius: 24, background_color: "#00000000" }  # No fill by default.
+  children:  # Keep the path out of the accessibility tree.
+    - id: shape  # Native path, anchored at its center.
+      kind: container  # Draw the current closed contour in the foreground color.
+      layout: { mode: row, width: &diameter { ref: tokens.active_size }, height: *diameter }  # 38 by 38.
+      style: { foreground_color: { ref: tokens.indicator } }  # Primary.
+      accessibility: { role: none, hidden: true }  # Parent supplies progress semantics.
+variants:  # Same geometry and timing in both treatments.
+  - name: contained  # Contrast over content.
+    description: Put the shape on a circular primary container.  # Pull to refresh.
+    priority: 1  # Only color override.
+    when: { op: eq, args: [{ ref: properties.variant }, contained] }  # Host choice.
+    overrides:  # Change both colors together.
+      - { target: indicator, style: { background_color: { ref: tokens.container } } }  # Background.
+      - { target: shape, style: { foreground_color: { ref: tokens.on_container } } }  # Foreground.
+behavior:  # No user input.
+  state_management: stateless  # Bind active to a pending operation of unknown duration.
+  interactions: []  # Refresh belongs to the host.
+animations: []  # No state transitions. The renderer loops the motion tokens only while active and shows the first shape for reduced motion.
+responsive: []  # Fixed logical size.
+accessibility:  # Indeterminate, no percentage or numeric value.
+  role: progressbar  # One named status.
+  name: { ref: properties.accessible_name }  # Describe the task once.
+  focusable: false  # No tab stop.
+  hidden: { op: not, args: [*active] }  # Remove when idle.
+acceptance:  # Test host-driven visibility and fixed geometry.
+  behavior:  # No completion events.
+    - name: idle  # Idle.
+      description: Hide when the operation stops.  # No animation.
+      given: { properties.active: false }  # Not pending.
+      when: []  # No user gesture.
+      expect:  # No painted indicator.
+        - { type: node, target: indicator, path: visible, equals: false }  # No lingering frame.
+  visual:  # Compare the outer and inner bounds independently.
+    - name: refreshing  # Contained.
+      description: Center the shape on a circular backdrop during refresh.  # Same size across themes.
+      viewport: { width: 320, height: 180 }  # Compact fixture.
+      given: { properties.variant: contained, properties.active: true }  # Pending refresh.
+      expect:  # Both boxes are square.
+        - { target: indicator, path: layout.width, equals: 48 }  # Outer diameter.
+        - { target: indicator, path: style.corner_radius, equals: 24 }  # Full radius.
+        - { target: shape, path: layout.width, equals: 38 }  # Foreground.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Antialiasing.

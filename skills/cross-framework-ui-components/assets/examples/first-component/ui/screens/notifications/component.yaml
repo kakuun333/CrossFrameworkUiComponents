@@ -1,0 +1,78 @@
+schema_version: "1.3.0"
+component:
+  name: NotificationPanel
+  version: "1.0.0"
+  description: Edit email and SMS preferences independently.
+stylesheets:
+  - "@/styles/stylesheet.yaml"
+  - "@project/styles/stylesheet.yaml"
+tokens: {}
+properties:
+  email: { type: boolean, default: true, required: false, description: Email preference. }
+  sms: { type: boolean, default: false, required: false, description: SMS preference. }
+  read_only: { type: boolean, default: false, required: false, description: Lock both rows. }
+events:
+  email_changed:
+    description: Request an email preference change.
+    payload:
+      enabled: { type: boolean, required: true, description: Proposed email preference. }
+  sms_changed:
+    description: Request an SMS preference change.
+    payload:
+      enabled: { type: boolean, required: true, description: Proposed SMS preference. }
+  save_requested:
+    description: Ask the host to save the preferences.
+    payload: {}
+slots: {}
+state: {}
+structure:
+  id: panel
+  kind: container
+  classes: [preference_panel]
+  layout: { mode: column, width: 296, gap: 12 }
+  children:
+    - id: heading
+      kind: text
+      classes: [panel_title]
+      text: Notifications
+    - id: email_row
+      kind: component
+      component: PreferenceRow
+      component_properties:
+        label: Email
+        checked: { ref: properties.email }
+        disabled: { ref: properties.read_only }
+      component_events:
+        changed: { event: email_changed, payload: { enabled: enabled } }
+    - id: sms_row
+      kind: component
+      component: PreferenceRow
+      component_properties:
+        label: SMS
+        checked: { ref: properties.sms }
+        disabled: { ref: properties.read_only }
+      component_events:
+        changed: { event: sms_changed, payload: { enabled: enabled } }
+    - id: save
+      kind: component
+      component: Button
+      layout: { align_self: end }
+      component_properties:
+        label: Save
+        disabled: { ref: properties.read_only }
+      component_events:
+        activated: { event: save_requested, payload: {} }
+variants: []
+behavior: { state_management: controlled, interactions: [] }
+animations: []
+responsive: []
+accessibility: { role: group, name: Notifications }
+acceptance:
+  behavior:
+    - name: request_save
+      description: Forward the button press once.
+      given: { properties.read_only: false }
+      when: [{ trigger: { type: activate, target: save } }]
+      expect:
+        - { type: event, event: save_requested, count: 1 }
+  visual: []

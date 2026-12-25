@@ -1,0 +1,205 @@
+import { Theme } from "theme.slint";
+import { ActivationArea } from "activation-area.slint";
+
+export enum TooltipVariant { plain, rich }
+
+export component Tooltip inherits Rectangle {
+    in property <bool> open: true;
+    in property <TooltipVariant> variant: plain;
+    in property <string> text: "Follow the system theme";
+    in property <string> title;
+    in property <string> action-label;
+    in property <length> max-content-width: 320px;
+    callback action-activated();
+    out property <bool> hovered: surface.has-hover || action.hovered;
+    out property <bool> action-focused: action.has-focus;
+    private property <bool> rich: variant == TooltipVariant.rich;
+    private property <bool> actionable: rich && action-label != "";
+    private property <length> inset: rich ? 16px : 8px;
+
+    // Scale the painted subtree around its center without changing the anchor geometry.
+    private property <float> progress: open ? 1 : 0;
+    animate progress {
+        duration: root.open ? 150ms : 100ms;
+        easing: root.open ? ease-out : ease-in;
+    }
+    visible: open || progress > 0;
+    opacity: progress;
+    transform-scale: 0.8 + 0.2 * progress;
+
+    width: min(max-content-width, rich ? 320px : max(40px, measure.preferred-width + 16px));
+    height: content.preferred-height;
+    background: rich ? Theme.surface-container : Theme.inverse-surface;
+    border-radius: rich ? 12px : 4px;
+    drop-shadow-color: rich ? #0003 : transparent;
+    drop-shadow-offset-y: 2px;
+    drop-shadow-blur: 6px;
+    accessible-role: groupbox;
+    accessible-label: rich ? title : "";
+    accessible-description: text;
+
+    measure := Text {
+        visible: false;
+        text: root.text;
+        font-size: 12px;
+        accessible-role: none;
+    }
+    surface := TouchArea { enabled: root.open; }
+    content := VerticalLayout {
+        padding-left: root.inset;
+        padding-right: root.inset;
+        padding-top: root.rich ? 12px : 4px;
+        padding-bottom: root.rich ? 12px : 4px;
+        if root.rich && root.title != "": Text {
+            text: root.title;
+            wrap: word-wrap;
+            font-size: 14px;
+            font-weight: 600;
+            min-height: 24px;
+            color: Theme.on-surface;
+            accessible-role: none;
+        }
+        Text {
+            text: root.text;
+            font-size: root.rich ? 14px : 12px;
+            min-height: root.rich ? 20px : 16px;
+            vertical-alignment: center;
+            wrap: word-wrap;
+            color: root.rich ? Theme.on-surface-variant : Theme.inverse-on-surface;
+            accessible-role: none;
+        }
+        HorizontalLayout {
+            height: root.actionable ? 48px : 0px;
+            padding-top: root.actionable ? 8px : 0px;
+            alignment: start;
+            Rectangle {
+                visible: root.actionable;
+                width: max(48px, caption.preferred-width + 24px);
+                border-radius: 20px;
+                background: Theme.primary.with-alpha(action.pressed ? 0.12 : action.hovered ? 0.08 : 0);
+                border-width: action.keyboard-focus ? 2px : 0px;
+                border-color: Theme.primary;
+                accessible-role: button;
+                accessible-label: root.action-label;
+                accessible-action-default => { if root.open && root.actionable { root.action-activated(); } }
+                forward-focus: action;
+                caption := Text {
+                    text: root.action-label;
+                    font-size: 14px;
+                    font-weight: 600;
+                    color: Theme.primary;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+                action := ActivationArea {
+                    enabled: root.open && root.actionable;
+                    activated => { root.action-activated(); }
+                }
+            }
+        }
+    }
+}
+
+// Use the button's visual children as the anchor. The popup does not participate in layout.
+export component TooltipButton inherits FocusScope {
+    in property <string> label;
+    in property <string> hint;
+    in property <TooltipVariant> variant: plain;
+    in property <string> title;
+    in property <string> action-label;
+    in property <bool> selected;
+    in property <bool> show-above;
+    in property <bool> suppress-hint;
+    out property <bool> hovered: trigger.hovered;
+    out property <bool> focused: trigger.keyboard-focus;
+    out property <bool> open: !suppress-hint && !dismissed && (showing || trigger.keyboard-focus || pinned || popup.action-focused);
+    callback activated();
+    callback action-activated();
+
+    private property <bool> rich: variant == TooltipVariant.rich;
+    private property <bool> showing;
+    private property <bool> pinned;
+    private property <bool> dismissed;
+    private property <bool> long-pressed;
+    private property <bool> inside: trigger.hovered || (open && popup.hovered);
+    private property <bool> focused-inside: trigger.has-focus || popup.action-focused;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-description: hint;
+    accessible-checkable: !rich;
+    accessible-checked: selected;
+    accessible-action-default => { root.activate(); }
+    focus-on-tab-navigation: false;
+    focus-on-click: false;
+    forward-focus: trigger;
+
+    function dismiss() {
+        root.dismissed = true;
+        root.showing = false;
+        root.pinned = false;
+    }
+    function activate() {
+        if root.rich && !root.pinned {
+            root.dismissed = false;
+            root.pinned = true;
+        } else {
+            root.dismiss();
+            if !root.rich { root.activated(); }
+        }
+    }
+    changed inside => {
+        if self.inside {
+            // Re-enter a fading surface without starting a new hover delay.
+            if !self.open && popup.visible && !self.suppress-hint { self.showing = true; }
+            self.dismissed = false;
+        }
+    }
+    changed focused-inside => {
+        if !self.focused-inside { self.dismiss(); }
+        else if self.focused { self.dismissed = false; }
+    }
+    key-pressed(event) => {
+        if event.text == Key.Escape && root.open {
+            if popup.action-focused { trigger.focus-from-pointer(); }
+            root.dismiss();
+            return accept;
+        }
+        return reject;
+    }
+    Timer {
+        interval: 500ms;
+        running: trigger.hovered && !root.open && !root.dismissed && !root.suppress-hint;
+        triggered => {
+            root.showing = true;
+            if trigger.pressed { root.long-pressed = true; }
+        }
+    }
+    Timer {
+        interval: root.long-pressed ? 1500ms : 150ms;
+        running: root.showing && !root.inside && !root.pinned && !popup.action-focused;
+        triggered => { root.showing = false; }
+    }
+    @children
+    trigger := ActivationArea {
+        changed pressed => { if self.pressed { root.long-pressed = false; } }
+        activated => {
+            // Keep the longer dismissal delay after a hold, without swallowing a later key.
+            if !root.long-pressed || self.keyboard-focus { root.activate(); }
+        }
+    }
+    popup := Tooltip {
+        open: root.open;
+        x: (parent.width - self.width) / 2;
+        y: root.show-above ? -self.height - 4px : parent.height + 4px;
+        variant: root.variant;
+        title: root.title;
+        text: root.hint;
+        action-label: root.action-label;
+        action-activated => {
+            trigger.focus-from-pointer();
+            root.dismiss();
+            root.action-activated();
+        }
+    }
+}

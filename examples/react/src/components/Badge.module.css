@@ -1,0 +1,24 @@
+.badge {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-error);
+  pointer-events: none;
+}
+
+.badge[data-variant="large"] {
+  width: max-content;
+  min-width: 16px;
+  height: 16px;
+  padding-inline: 4px;
+  border-radius: 8px;
+  color: var(--color-on-error);
+  font: 500 11px/16px Inter, sans-serif;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}

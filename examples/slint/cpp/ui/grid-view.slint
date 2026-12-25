@@ -1,0 +1,166 @@
+import { Theme } from "theme.slint";
+import { ScrollView } from "scroll-view.slint";
+import { ButtonGroupModels } from "button-group.slint";
+
+export struct GridViewItem { id: string, label: string }
+export enum GridSelection { single, multiple }
+
+export component GridView inherits FocusScope {
+    in property <[GridViewItem]> items: [];
+    // A lazy data source can supply a count and override these two callbacks.
+    in property <int> item-count: items.length;
+    pure callback item-id(int) -> string;
+    pure callback item-label(int) -> string;
+    item-id(i) => { return root.items[i].id; }
+    item-label(i) => { return root.items[i].label; }
+    in property <int> columns;
+    in property <length> min-item-width: 120px;
+    in property <length> item-height: 96px;
+    in property <length> column-gap: 12px;
+    in property <length> row-gap: 12px;
+    in property <GridSelection> selection-mode: single;
+    in property <[string]> selected-ids: [];
+    in property <string> accessible-name: "Gallery";
+    in property <bool> custom-content;
+    callback selected-ids-changed([string]);
+    preferred-height: 320px;
+    accessible-role: groupbox;
+    accessible-label: accessible-name;
+
+    private property <length> available: max(0px, self.width - 24px);
+    private property <length> gap: max(0px, column-gap);
+    out property <int> column-count: columns > 0 ? columns
+        : max(1, floor((available + gap) / (max(1px, min-item-width) + gap)));
+    private property <length> spacing-x: min(gap, max(0px, (available - column-count * 1px) / max(1, column-count - 1)));
+    out property <length> cell-width: max(0px, (available - spacing-x * (column-count - 1)) / column-count);
+    out property <length> cell-height: max(1px, item-height);
+    private property <length> stride: cell-height + max(0px, row-gap);
+    private property <length> extent: max(0px, ceil(item-count / column-count) * stride - max(0px, row-gap));
+    private property <length> top: clamp(view.offset-y, 0px, max(0px, extent - self.height));
+    out property <int> first-index: max(0, floor(top / stride) - 1) * column-count;
+    out property <int> visible-count: max(0, min(item-count, (ceil((top + self.height) / stride) + 1) * column-count) - first-index);
+    public pure function cell-x(index: int) -> length { return Math.mod(index, column-count) * (cell-width + spacing-x); }
+    public pure function cell-y(index: int) -> length { return floor(index / column-count) * stride; }
+    public pure function selected(index: int) -> bool {
+        return selection-mode == GridSelection.multiple
+            ? ButtonGroupModels.contains(selected-ids, item-id(index))
+            : selected-ids.length > 0 && selected-ids[0] == item-id(index);
+    }
+    private property <int> current;
+    private property <bool> keyboard: true;
+    private property <bool> held;
+    changed item-count => { current = clamp(current, 0, max(0, item-count - 1)); }
+    changed has-focus => { if !self.has-focus { held = false; keyboard = true; } }
+    function activate(index: int) {
+        if index < 0 || index >= item-count { return; }
+        current = index;
+        if selection-mode == GridSelection.multiple {
+            root.selected-ids-changed(ButtonGroupModels.toggle(selected-ids, item-id(index)));
+        } else if !selected(index) { root.selected-ids-changed([item-id(index)]); }
+    }
+    function reveal(index: int) {
+        current = clamp(index, 0, max(0, item-count - 1));
+        let y = cell-y(current);
+        if y < top { view.scroll-to(0px, y); }
+        else if y + cell-height > top + self.height {
+            view.scroll-to(0px, min(y, y + cell-height - self.height));
+        }
+    }
+    key-pressed(event) => {
+        if item-count <= 0 { return reject; }
+        keyboard = true;
+        let page = max(1, floor(self.height / stride)) * column-count;
+        if event.text == Key.Home { reveal(0); }
+        else if event.text == Key.End { reveal(item-count - 1); }
+        else if event.text == Key.LeftArrow { reveal(current - 1); }
+        else if event.text == Key.RightArrow { reveal(current + 1); }
+        else if event.text == Key.UpArrow { reveal(current - column-count); }
+        else if event.text == Key.DownArrow { reveal(current + column-count); }
+        else if event.text == Key.PageUp { reveal(current - page); }
+        else if event.text == Key.PageDown { reveal(current + page); }
+        else if event.text == Key.Space || event.text == Key.Return {
+            if !held { held = true; reveal(current); activate(current); }
+        } else { return reject; }
+        return accept;
+    }
+    key-released(event) => {
+        if event.text == Key.Space || event.text == Key.Return { held = false; return accept; }
+        return reject;
+    }
+
+    view := ScrollView {
+        width: root.width;
+        height: root.height;
+        accessible-name: root.accessible-name;
+        scrollbar-placement: reserved;
+        scrollbar-visibility: auto;
+        scroll-behavior: instant;
+        content-height: root.extent;
+        for slot in root.visible-count: Rectangle {
+            private property <int> index: root.first-index + slot;
+            x: root.cell-x(index);
+            y: root.cell-y(index);
+            width: root.cell-width;
+            height: root.cell-height;
+            border-radius: 12px;
+            background: root.selected(index) ? Theme.secondary-container : Theme.surface-container;
+            if !root.custom-content: Text {
+                text: root.item-label(parent.index);
+                color: root.selected(parent.index) ? Theme.on-secondary-container : Theme.on-surface;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                overflow: elide;
+                font-size: 14px;
+                font-weight: 500;
+            }
+        }
+        // Custom delegates repeat over visible-count, using first-index + slot.
+        @children
+        for slot in root.visible-count: Rectangle {
+            private property <int> index: root.first-index + slot;
+            private property <bool> chosen: root.selected(index);
+            private property <bool> focused: root.has-focus && root.keyboard && root.current == index;
+            x: root.cell-x(index);
+            y: root.cell-y(index);
+            width: root.cell-width;
+            height: root.cell-height;
+            border-radius: 12px;
+            accessible-role: list-item;
+            accessible-label: root.item-label(index);
+            accessible-checkable: true;
+            accessible-checked: chosen;
+            accessible-action-default => { root.activate(self.index); }
+            Rectangle {
+                border-radius: 12px;
+                background: parent.chosen ? Theme.on-secondary-container : Theme.on-surface;
+                opacity: (touch.pressed && touch.has-hover) || (parent.focused && root.held) ? 0.12 : touch.has-hover ? 0.08 : 0;
+                animate opacity { duration: 160ms; easing: ease-out; }
+            }
+            if chosen: Rectangle {
+                border-radius: 12px;
+                border-width: 2px;
+                border-color: Theme.primary;
+            }
+            if focused: Rectangle {
+                x: 4px; y: 4px;
+                width: parent.width - 8px; height: parent.height - 8px;
+                border-radius: 8px;
+                border-color: Theme.primary;
+                border-width: 3px;
+            }
+            touch := TouchArea {
+                mouse-cursor: pointer;
+                private property <int> pressed-index: -1;
+                pointer-event(event) => {
+                    if event.kind == down && event.button == left {
+                        self.pressed-index = parent.index;
+                        root.keyboard = false;
+                        root.current = parent.index;
+                        root.focus();
+                    }
+                }
+                clicked => { if self.pressed-index == parent.index { root.activate(parent.index); } }
+            }
+        }
+    }
+}

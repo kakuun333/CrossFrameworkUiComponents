@@ -1,0 +1,151 @@
+@import './motion.css';
+
+.search {
+  position: relative;
+  --slide: var(--motion-fast-spatial);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: min(360px, 100%);
+  align-self: center;
+  color: var(--color-on-surface);
+  font: 400 16px/24px Inter, sans-serif;
+}
+
+.search[data-variant="app_bar"] { width: 100%; }
+
+.search[data-expanded="true"] { --slide: var(--motion-spatial); }
+.search[data-scrim="true"] { z-index: 4; }
+.scrim {
+  position: fixed;
+  inset: 0;
+  background: black;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--slide);
+}
+.search[data-expanded="true"] .scrim { opacity: .32; pointer-events: auto; }
+
+.field {
+  position: relative;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  transition: outline-color var(--motion-fast-effects);
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 16px;
+  height: 56px;
+  border-radius: 28px;
+  background: var(--color-surface-container-high);
+  cursor: text;
+}
+
+.field:focus-within { outline-color: var(--color-primary); }
+.field input[data-clear="true"] { margin-right: 56px; }
+.search .clear { position: absolute; right: 4px; }
+.field[data-inline="true"] .clear { right: 60px; }
+.clear:disabled { opacity: 0; pointer-events: none; }
+.field input {
+  flex: 1;
+  padding: 0 8px;
+  min-width: 0;
+  height: 48px;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  border: 0;
+  outline: none;
+  caret-color: var(--color-primary);
+}
+.field input::placeholder { color: var(--color-on-surface-variant); opacity: 1; }
+.field input::-webkit-search-cancel-button { display: none; }
+
+.icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  background: currentColor;
+  mask: center / contain no-repeat;
+}
+.search button {
+  position: relative;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  color: var(--color-on-surface-variant);
+}
+.search button:focus-visible { outline-color: var(--color-primary); }
+.search button, .results [role="option"] {
+  overflow: hidden;
+  transition: opacity 100ms ease-out, outline-color var(--motion-fast-effects),
+              color var(--motion-fast-effects), background-color var(--motion-fast-effects);
+}
+.search i {
+  position: absolute;
+  pointer-events: none;
+  width: max(240%, 136px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  translate: -50% -50%;
+  background: var(--color-on-surface);
+  opacity: 0;
+}
+
+.clip {
+  position: absolute;
+  inset: 60px 0 auto;
+  z-index: 2;
+  clip-path: inset(-4px -10px -10px);
+}
+.clip[inert] { pointer-events: none; }
+.results {
+  transform: translateY(-50%);
+  opacity: 0;
+  visibility: hidden;
+  transition: transform var(--slide), opacity 100ms cubic-bezier(0, 0, 0, 1), visibility 0s 100ms;
+  padding: 8px 0;
+  border-radius: 16px;
+  max-height: 256px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--color-surface-container-high);
+  box-shadow: 0 2px 6px #0003;
+}
+.search[data-expanded="true"] .results {
+  transform: translateY(0);
+  opacity: 1;
+  visibility: visible;
+  transition: transform var(--slide), opacity 100ms cubic-bezier(.3, 0, 1, 1) 50ms;
+}
+.results > div {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 48px;
+  gap: 16px;
+  padding: 0 16px;
+}
+.results span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.results [role="option"] { cursor: pointer; }
+.results[data-overflow] > div { padding-right: 28px; }
+.results .icon, .results [role="status"] { color: var(--color-on-surface-variant); }
+.results [role="option"]:hover, .search button:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.results [role="option"]:active, .search button:active { background: color-mix(in srgb, currentColor 12%, transparent); }
+.results [aria-selected="true"] { background: var(--color-secondary-container); color: var(--color-on-secondary-container); }
+
+@media (prefers-reduced-motion: reduce) {
+  .search .results, .search[data-expanded="true"] .results, .search .field, .search .scrim,
+  .search button, .results [role="option"] { transition: none; }
+  .search i { display: none; }
+}

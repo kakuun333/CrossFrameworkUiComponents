@@ -1,0 +1,77 @@
+import { Theme } from "theme.slint";
+
+export enum ProgressIndicatorVariant { linear, circular }
+export struct ProgressPaths { active: string, track: string }
+export global ProgressGeometry {
+    pure callback draw(float, bool, bool, bool, float, float, float) -> ProgressPaths;
+}
+
+export component ProgressIndicator inherits Rectangle {
+    in property <ProgressIndicatorVariant> variant: linear;
+    in property <float> progress: 0.65;
+    in property <bool> indeterminate;
+    in property <bool> wavy;
+    in property <length> linear-width: 240px;
+    in property <string> accessible-name: "Loading";
+
+    private property <bool> ring: variant == ProgressIndicatorVariant.circular;
+    private property <float> value: clamp(progress, 0, 1);
+    private property <float> displayed: value;
+    animate displayed { duration: 500ms; easing: linear; enabled: !indeterminate; }
+    private property <bool> show-wave: wavy && (indeterminate || (value > 0.1 && value < 0.95));
+    private property <float> amplitude: show-wave ? 1 : 0;
+    animate amplitude {
+        duration: 500ms;
+        easing: root.show-wave
+            ? cubic-bezier(0.2, 0, 0, 1) : cubic-bezier(0.3, 0, 0.8, 0.15);
+        enabled: wavy;
+    }
+
+    // Combine the segment and wave periods in one loop. A skipped animation
+    // lands on 1, where an unknown wait still needs a visible static segment.
+    private property <bool> moving: indeterminate || amplitude > 0;
+    private property <float> clock;
+    // A binding can first evaluate at 1. Assign the target explicitly so
+    // an indicator mounted with motion enabled animates from zero.
+    function sync-clock() { root.clock = root.moving ? 1 : 0; }
+    init => { root.sync-clock(); }
+    changed moving => { root.sync-clock(); }
+    animate clock { duration: 42s; easing: linear; iteration-count: -1; enabled: moving; }
+    private property <float> elapsed: clock == 1 ? 800 : clock * 42000;
+    private property <ProgressPaths> paths: ProgressGeometry.draw(self.width / 1px, ring,
+        indeterminate, wavy, displayed, amplitude, elapsed);
+
+    width: ring ? (wavy ? 48px : 40px) : max(4px, linear-width);
+    height: ring ? self.width : wavy ? 10px : 4px;
+    accessible-role: progress-indicator;
+    accessible-label: accessible-name;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 1;
+    accessible-value: indeterminate ? "" : value;
+
+    // Reserve half a stroke beyond the viewbox to keep one path unit per pixel.
+    if root.paths.track != "": Path {
+        x: -2px; y: -2px;
+        width: root.width + 4px; height: root.height + 4px;
+        viewbox-width: root.width / 1px; viewbox-height: root.height / 1px;
+        stroke-width: 4px;
+        stroke-line-cap: round;
+        stroke: Theme.secondary-container;
+        commands: root.paths.track;
+    }
+    if root.paths.active != "": Path {
+        x: -2px; y: -2px;
+        width: root.width + 4px; height: root.height + 4px;
+        viewbox-width: root.width / 1px; viewbox-height: root.height / 1px;
+        stroke-width: 4px;
+        stroke-line-cap: round;
+        stroke: Theme.primary;
+        commands: root.paths.active;
+    }
+    if !root.ring && !root.indeterminate: Rectangle {
+        x: root.width - 4px;
+        y: (root.height - 4px) / 2;
+        width: 4px; height: 4px; border-radius: 2px;
+        background: Theme.primary;
+    }
+}

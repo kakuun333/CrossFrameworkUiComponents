@@ -1,0 +1,223 @@
+# Material 3 single-line field. The host owns the text and validation message.
+schema_version: "1.3.0"  # Portable component DSL.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Shared Material color roles.
+theme: "@/styles/themes/light.yaml"  # Default when the host has no preference.
+component:  # Registry metadata.
+  name: TextField  # Public name for nested instances.
+  description: A controlled single-line text field with a floating label and supporting or error text.  # Contract summary.
+  version: "1.0.0"  # Initial component contract.
+  category: inputs  # Group with editable controls.
+  tags: [text, input, outlined, filled]  # Search terms.
+
+tokens:  # Material color roles and logical dimensions.
+  height: { type: length, value: 56, description: Height of the input surface. }  # Excludes supporting text.
+  surface: { type: color, value: "#00000000", description: Transparent outlined surface. }  # Show the host behind the field.
+  container: { type: color, value: $color_surface_container_highest, description: Filled field background. }  # Surface container highest.
+  outline: { type: color, value: $color_outline, description: Resting outline. }  # Neutral stroke.
+  ink: { type: color, value: $color_on_surface, description: Entered text. }  # On surface.
+  secondary: { type: color, value: $color_on_surface_variant, description: Label and supporting text. }  # On surface variant.
+  primary: { type: color, value: $color_primary, description: Active indicator and label. }  # Focus color.
+  error: { type: color, value: $color_error, description: Validation feedback. }  # Replaces primary when invalid.
+
+properties:  # Values supplied by the host.
+  value: { type: string, required: false, default: "", description: Current text accepted by the consumer. }  # Controlled value.
+  label: { type: string, required: false, default: Label, description: Visible label and accessible name. }  # Keep it meaningful.
+  variant: { type: enum, enum_values: [outlined, filled], required: false, default: outlined, description: Material field style. }  # Select the surface.
+  placeholder: { type: string, required: false, default: "", description: Example shown on focus while empty. }  # Never overlap the resting label.
+  supporting_text: { type: string, required: false, default: "", description: Optional guidance below the field. }  # Omit the row when empty.
+  error_text: { type: string, required: false, default: "", description: A nonempty validation message replaces guidance and marks the field invalid. }  # Host validation.
+  read_only: { type: boolean, required: false, default: false, description: Allow focus and selection without editing. }  # Keep copy available.
+  disabled: { type: boolean, required: false, default: false, description: Prevent focus and editing. }  # Still accept external updates.
+slots: {}  # No child content.
+state:  # Transient interaction state only.
+  focused: { type: boolean, default: false, description: Whether the editor has focus. }  # Drive the floating label.
+  hovered: { type: boolean, default: false, description: Whether the pointer is over the editor. }  # Emphasize the resting stroke.
+events:  # Requests sent to the owner.
+  value_changed:  # One request per user edit.
+    description: Request the newly edited string without committing it.  # The host can reject edits.
+    payload:  # Typed proposed value.
+      value: { type: string, required: true, description: Complete proposed text. }  # Includes the empty string on clear.
+
+structure:  # Lay out messages below the interactive surface.
+  id: field  # Non-interactive root.
+  kind: container  # Keep one accessible editor.
+  layout: { mode: column, width: 280, height: auto, gap: 4 }  # Material supporting text spacing.
+  children:  # The surface and optional message.
+    - id: surface  # Anchor label and indicator independently of the input border.
+      kind: container  # Stack the field layers.
+      layout: { mode: overlay, width: fill, height: { ref: tokens.height } }  # Constant height on focus.
+      children:  # Paint the editor first.
+        - id: editor  # Single tab stop and interaction target.
+          kind: input  # Use the host's native text editor.
+          input:  # Single-line editing contract.
+            outline_label: label  # Cut the top stroke around this floating label.
+            type: text  # Plain text.
+            value: { ref: properties.value }  # Reconcile to the consumer's value.
+            read_only: { ref: properties.read_only }  # Prevent edits without disabling selection.
+            placeholder: { op: if, args: [{ ref: state.focused }, { ref: properties.placeholder }, ""] }  # Show after the label floats.
+          enabled: { op: not, args: [{ ref: properties.disabled }] }  # Block disabled interaction.
+          layout: { width: fill, height: fill, padding: { top: 0, right: 15, bottom: 0, left: 15 } }  # Inset text 16 including the stroke.
+          style:  # Outlined baseline.
+            background_color: { ref: tokens.surface }  # Match the floating label.
+            border_color: { ref: tokens.outline }  # Resting stroke.
+            border_width: 1  # One logical pixel at rest.
+            corner_radius: 4  # Small rounded corners.
+            cursor: text  # Editable surface.
+            typography: { font_family: Roboto, font_size: 16, line_height: 24, letter_spacing: 0.5, color: { ref: tokens.ink } }  # Body large.
+          accessibility:  # Assign semantics to the actual editor.
+            role: textbox  # Expose native text editing.
+            name: { ref: properties.label }  # Announce the floating label once.
+            description: { op: if, args: [{ op: ne, args: [{ ref: properties.error_text }, ""] }, { ref: properties.error_text }, { ref: properties.supporting_text }] }  # Announce current guidance.
+            value: { ref: properties.value }  # Expose the accepted text.
+            disabled: { ref: properties.disabled }  # Mirror the disabled input.
+            focusable: { op: not, args: [{ ref: properties.disabled }] }  # Read-only fields remain focusable.
+        - id: label  # Persistent field name.
+          kind: text  # Decorative copy of the accessible label.
+          text: { ref: properties.label }  # Stay visible after editing.
+          enabled: false  # Pass pointer input to the editor.
+          layout: { position: absolute, offset_x: 12, offset_y: 16, max_width: 256, padding: { top: 0, right: 4, bottom: 0, left: 4 } }  # Four pixels around the notch.
+          style:  # Expanded label for an empty resting field.
+            background_color: { ref: tokens.surface }  # Leave the label transparent.
+            typography: { font_family: Roboto, font_size: 16, line_height: 24, letter_spacing: 0.5, color: { ref: tokens.secondary }, wrap: false, overflow: ellipsis }  # Fit long labels.
+          accessibility: { role: none, hidden: true }  # The editor owns the accessible name.
+        - id: indicator  # Filled variant underline.
+          kind: container  # Thin bar aligned to the bottom.
+          visible: { op: eq, args: [{ ref: properties.variant }, filled] }  # Only filled fields have an underline.
+          enabled: false  # Keep the entire surface clickable.
+          layout: { position: absolute, anchor_y: end, width: fill, height: 1 }  # Resting thickness.
+          style: { background_color: { ref: tokens.secondary } }  # Neutral ink.
+          accessibility: { role: none, hidden: true }  # No additional control.
+    - id: message  # One line or more of guidance.
+      kind: text  # Allow wrapping below the surface.
+      visible: { op: ne, args: [{ ref: properties.supporting_text }, ""] }  # Collapse unused space.
+      text: { ref: properties.supporting_text }  # Replaced by errors.
+      layout: { width: fill, padding: { top: 0, right: 16, bottom: 0, left: 16 } }  # Align with input text.
+      style: { typography: { font_family: Roboto, font_size: 12, line_height: 16, letter_spacing: 0.4, color: { ref: tokens.secondary } } }  # Body small.
+      accessibility: { role: none, hidden: true }  # Already described on the editor.
+
+variants:  # Resolve in ascending priority.
+  - name: filled  # Solid surface with an underline.
+    description: Reserve the upper line for the floating label.  # Align both lines inside the surface.
+    when: { op: eq, args: [{ ref: properties.variant }, filled] }  # Selected by the host.
+    priority: 10  # Apply before interaction colors.
+    overrides:  # Replace the outline with a bottom indicator.
+      - target: editor  # Reuse the same editor and selection.
+        layout: { padding: { top: 24, right: 16, bottom: 8, left: 16 } }  # Leave room above the text.
+        style: { border_width: 0, background_color: { ref: tokens.container }, corner_radius: { top_left: 4, top_right: 4, bottom_left: 0, bottom_right: 0 } }  # Square bottom edge.
+      - { target: label, style: { background_color: { ref: tokens.container } } }  # Match the filled surface.
+  - name: floating  # Float while editing or displaying a supplied value.
+    description: Keep the label clear of the text.  # Also handle prefilled fields.
+    when: { op: or, args: [{ ref: state.focused }, { op: ne, args: [{ ref: properties.value }, ""] }] }  # Empty blur resets it.
+    priority: 20  # Apply over either surface.
+    overrides:  # Shrink and reposition the label.
+      - target: label  # Preserve the label across transitions.
+        layout: { offset_y: { op: if, args: [{ op: eq, args: [{ ref: properties.variant }, filled] }, 8, -8] } }  # Inside or across the outline.
+        style: { typography: { font_size: 12, line_height: 16, letter_spacing: 0.4 } }  # Body small.
+  - name: hovered  # Resting pointer emphasis.
+    description: Darken the active edge on hover.  # Focus and validation override it.
+    when: { ref: state.hovered }  # Pointer inside.
+    priority: 30  # Below focus.
+    overrides:  # Affect the visible edge.
+      - { target: editor, style: { border_color: { ref: tokens.ink } } }  # Outlined.
+      - { target: indicator, style: { background_color: { ref: tokens.ink } } }  # Filled.
+  - name: focused  # Keyboard and pointer focus.
+    description: Highlight the label and active edge.  # Keep the text position stable.
+    when: { ref: state.focused }  # Editor owns focus.
+    priority: 40  # Override hover.
+    overrides:  # Show the primary color.
+      - { target: editor, style: { border_color: { ref: tokens.primary } } }  # Outlined focus color.
+      - { target: label, style: { typography: { color: { ref: tokens.primary } } } }  # Floating label emphasis.
+      - { target: indicator, layout: { height: 2 }, style: { background_color: { ref: tokens.primary } } }  # Filled focus.
+  - name: focused_outline  # Adjust only outlined geometry.
+    description: Thicken the outline without moving the text.  # Compensate with padding.
+    when: { op: and, args: [{ ref: state.focused }, { op: eq, args: [{ ref: properties.variant }, outlined] }] }  # Focused outlined field.
+    priority: 45  # After shared focus styling.
+    overrides:  # Preserve the 16-pixel inset.
+      - { target: editor, layout: { padding: { left: 14, right: 14, top: 0, bottom: 0 } }, style: { border_width: 2 } }  # Two-pixel focus stroke.
+  - name: invalid  # Host-provided validation.
+    description: Prioritize the error over guidance and focus color.  # Preserve focus thickness.
+    when: { op: ne, args: [{ ref: properties.error_text }, ""] }  # Clear the message to reset.
+    priority: 50  # After focus.
+    overrides:  # Highlight the problem without recoloring the entered text.
+      - { target: editor, style: { border_color: { ref: tokens.error } } }  # Outlined error.
+      - { target: indicator, style: { background_color: { ref: tokens.error } } }  # Filled error.
+      - { target: label, style: { typography: { color: { ref: tokens.error } } } }  # Identify the field.
+      - { target: message, visible: true, text: { ref: properties.error_text }, style: { typography: { color: { ref: tokens.error } } } }  # Explain the error in text.
+  - name: disabled  # Inactive field.
+    description: Dim the field and prevent interaction.  # Keep supplied values visible.
+    when: { ref: properties.disabled }  # Host flag.
+    priority: 60  # Last visual adjustment.
+    overrides:  # Present the editor as unavailable.
+      - { target: field, style: { opacity: 0.38 } }  # Dim all layers together.
+      - { target: editor, style: { cursor: not_allowed } }  # Blocked cursor.
+
+behavior:  # Native editing with controlled values.
+  state_management: controlled  # Never mutate a public property.
+  interactions:  # Listen only on the editor.
+    - name: request_value  # One event per edit.
+      description: Send the complete proposed text when editable.  # Includes deletion.
+      trigger: { type: value_changed, target: editor }  # Native input change.
+      when: { op: not, args: [{ op: or, args: [{ ref: properties.disabled }, { ref: properties.read_only }] }] }  # Block edits in both modes.
+      actions: [{ type: emit_event, event: value_changed, payload: { value: { ref: event.value } } }]  # Preserve text exactly.
+    - name: focus_editor  # Acquire focus.
+      description: Float the label on focus.  # Includes keyboard navigation.
+      trigger: { type: focus_in, target: editor }  # Native focus.
+      actions: [{ type: set_state, state: focused, value: true }]  # Start focused styling.
+    - name: blur_editor  # Release focus.
+      description: Restore resting presentation on blur.  # Keep populated labels floating.
+      trigger: { type: focus_out, target: editor }  # Native blur.
+      actions: [{ type: set_state, state: focused, value: false }]  # Clear transient focus.
+    - name: enter_editor  # Pointer feedback.
+      description: Emphasize the active edge.  # Resting hover.
+      trigger: { type: pointer_enter, target: editor }  # Enter the input.
+      actions: [{ type: set_state, state: hovered, value: true }]  # Enable hover styling.
+    - name: leave_editor  # Clear pointer feedback.
+      description: Restore the resting edge.  # Leave focus intact.
+      trigger: { type: pointer_leave, target: editor }  # Exit the input.
+      actions: [{ type: set_state, state: hovered, value: false }]  # Clear hover styling.
+animations:  # Move and resize the label together.
+  - target: label  # Persistent text layer.
+    properties: [layout.offset_y, style.typography.font_size, style.typography.line_height]  # Synchronize size and position.
+    duration_ms: 150  # Short transition.
+    easing: ease_in_out  # Smooth start and finish.
+    respect_reduced_motion: true  # Allow immediate updates.
+responsive: []  # Fixed default size.
+accessibility: { role: group, focusable: false }  # Only the nested textbox receives focus.
+
+acceptance:  # Portable scenarios.
+  behavior:  # Check event ownership.
+    - name: propose_edit  # Consumer may reject a change.
+      description: Request the edited value once and retain the original input.  # Controlled editing.
+      given: { properties.value: A }  # Start populated.
+      when: [{ trigger: { type: value_changed, target: editor }, data: { value: AB } }]  # User appends a letter.
+      expect:  # Both conditions must hold.
+        - { type: event, event: value_changed, count: 1, payload: { value: AB } }  # Complete proposal.
+        - { type: value, ref: properties.value, equals: A }  # No implicit commit.
+    - name: block_read_only  # Prevent editing while allowing selection.
+      description: Read-only interaction emits no change.  # Do not emit a request.
+      given: { properties.read_only: true }  # Host locks editing.
+      when: [{ trigger: { type: value_changed, target: editor }, data: { value: A } }]  # Attempt an edit.
+      expect: [{ type: event, event: value_changed, count: 0 }]  # No event.
+    - name: block_disabled  # Disabled input.
+      description: Disabled interaction emits no change.  # No editing.
+      given: { properties.disabled: true }  # Disable the editor.
+      when: [{ trigger: { type: value_changed, target: editor }, data: { value: A } }]  # Attempt an edit.
+      expect: [{ type: event, event: value_changed, count: 0 }]  # No event.
+  visual:  # Check both presentations.
+    - name: outlined_focus  # Empty focus state.
+      description: Float the label across the highlighted outline.  # Default style.
+      viewport: { width: 320, height: 180 }  # Logical pixels.
+      given: { state.focused: true }  # Focus before typing.
+      expect:  # Resolved editor and label geometry.
+        - { target: editor, path: style.border_width, equals: 2 }  # Focus stroke.
+        - { target: label, path: layout.offset_y, equals: -8 }  # Notched label.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rounding.
+    - name: filled_error  # Prefilled invalid value.
+      description: Show validation feedback instead of the supporting text.  # Floating label remains visible.
+      viewport: { width: 320, height: 180 }  # Logical pixels.
+      given: { properties.variant: filled, properties.value: A, properties.supporting_text: Name, properties.error_text: Too short }  # Host validation.
+      expect:  # Error presentation.
+        - { target: label, path: layout.offset_y, equals: 8 }  # Inside the filled surface.
+        - { target: message, path: text, equals: Too short }  # Replace guidance.
+        - { target: indicator, path: style.background_color, equals: { ref: tokens.error } }  # Error color.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rounding.

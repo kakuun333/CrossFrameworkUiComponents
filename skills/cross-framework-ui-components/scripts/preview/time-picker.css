@@ -1,0 +1,164 @@
+.time-picker {
+  --time-spatial: 400ms linear(0, 0.0411, 0.139, 0.2638, 0.3955, 0.5214, 0.6341, 0.7304, 0.8093, 0.8717, 0.9194, 0.9544, 0.9792, 0.9958, 1.0062, 1.012, 1.0146, 1.0151, 1.0143, 1.0127, 1.0107, 1.0087, 1.0069, 1.0052, 1.0038, 1);
+  --time-effects: 200ms linear(0, 0.04148, 0.13524, 0.24953, 0.36607, 0.47507, 0.57191, 0.65507, 0.7248, 0.7822, 0.8288, 0.86621, 0.89597, 0.91947, 0.93789, 0.95227, 0.96343, 0.97205, 0.9787, 0.9838, 0.9877, 0.99069, 0.99296, 0.99468, 0.99599, 1);
+  container-type: inline-size;
+  width: 100%;
+  color: var(--color-on-surface);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.time-picker [hidden] { display: none !important; }
+.time-picker.initializing * { transition: none !important; }
+.time-picker[aria-disabled="true"] { opacity: .38; }
+.time-picker button, .time-picker .time-inputs input {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  box-sizing: border-box;
+  transition: color var(--time-effects), background-color var(--time-effects);
+}
+.time-picker button:enabled, .time-clock[aria-disabled="false"] { cursor: pointer; }
+.time-picker button:enabled:hover { background: color-mix(in srgb, var(--color-on-surface) 8%, transparent); }
+.time-picker :is(button, .time-clock):focus-visible, .time-picker .time-inputs input:focus {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+.time-body, .time-controls, .time-fields, .time-inputs, .time-wheels, .time-period {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.time-body { flex-direction: column; gap: 20px; }
+.time-controls { gap: 12px; flex-wrap: wrap; width: 100%; }
+.time-fields, .time-inputs, .time-wheels { font-size: 48px; line-height: 80px; }
+.time-inputs { align-items: start; }
+.time-inputs label { display: grid; gap: 5px; font-size: 12px; line-height: 16px; color: var(--color-on-surface-variant); }
+.time-picker .time-fields button, .time-picker .time-inputs input {
+  font-weight: 400;
+  font-family: inherit;
+  font-size: min(52px, 20cqi);
+  line-height: 1;
+  width: min(96px, 38cqi);
+  height: 80px;
+  border-radius: 8px;
+  background: var(--color-surface-container-highest);
+  color: var(--color-on-surface);
+  text-align: center;
+}
+.time-picker .time-fields button[aria-pressed="true"], .time-picker .time-inputs input:focus {
+  color: var(--color-on-primary-container);
+  background: var(--color-primary-container);
+}
+.time-picker .time-inputs input[aria-invalid="true"] { outline: 2px solid var(--color-error); outline-offset: -2px; }
+.time-error { color: var(--color-error); font-size: 14px; text-align: center; }
+.time-period {
+  flex-direction: var(--period-direction, row);
+  border: 1px solid var(--color-outline);
+  border-radius: 8px;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 500;
+}
+.time-picker .time-period button {
+  width: var(--period-width, 96px);
+  height: var(--period-height, 46px);
+}
+.time-period::before { content: ""; align-self: stretch; flex: 0 0 1px; order: 1; background: var(--color-outline); }
+.time-period button + button { order: 2; }
+.time-picker .time-period button[aria-pressed="true"] {
+  background: var(--color-tertiary-container);
+  color: var(--color-on-tertiary-container);
+}
+.time-picker .time-mode {
+  display: block;
+  margin: 8px auto 0;
+  padding-inline: 18px;
+  min-height: 48px;
+  border-radius: 24px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-primary);
+}
+@property --clock-angle { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
+@property --clock-reach { syntax: "<percentage>"; inherits: true; initial-value: 39.453125%; }
+.time-clock {
+  transition: --clock-angle var(--time-spatial), --clock-reach var(--time-spatial);
+  position: relative;
+  width: min(256px, 100%);
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 50%;
+  background: var(--color-surface-container-highest);
+  touch-action: none;
+}
+.time-clock::after, .time-hand, .time-hand::before, .time-hand.between::after {
+  content: "";
+  position: absolute;
+  background: var(--color-primary);
+  left: 50%;
+}
+.time-clock::after, .time-hand.between::after {
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin: -4px;
+  border-radius: 50%;
+}
+.time-hand {
+  width: 2px;
+  margin-left: -1px;
+  bottom: 50%;
+  transform-origin: bottom;
+  transform: rotate(var(--clock-angle));
+  height: var(--clock-reach);
+}
+.time-clock.dragging { transition: none; }
+.time-hand::before { width: 48px; height: 48px; margin: -24px; border-radius: 50%; }
+.time-hand.between::after { top: 0; background: var(--color-on-primary); }
+.time-numbers { position: absolute; inset: 0; pointer-events: none; transition: opacity var(--time-effects); }
+.time-numbers span { position: absolute; translate: -50% -50%; font-size: 16px; font-weight: 500; }
+.time-clock:not(.show-minutes) .time-numbers + .time-numbers,
+.time-clock.show-minutes .time-numbers:has(+ .time-numbers) { opacity: 0; }
+.time-selected {
+  position: absolute;
+  inset: 0;
+  color: var(--color-on-primary);
+  pointer-events: none;
+  clip-path: circle(24px at calc(50% + sin(var(--clock-angle)) * var(--clock-reach))
+    calc(50% - cos(var(--clock-angle)) * var(--clock-reach)));
+}
+.time-clock > .time-numbers span:nth-child(n+13) {
+  text-shadow: 0 1px var(--color-surface-container-highest), 0 -1px var(--color-surface-container-highest),
+    1px 0 var(--color-surface-container-highest), -1px 0 var(--color-surface-container-highest);
+}
+.time-picker[data-orientation="horizontal"] .time-controls { flex-direction: column; }
+@container (width < 520px) {
+  .time-picker[data-orientation="horizontal"] .time-body:has(.time-clock:not([hidden])) .time-controls {
+    flex-direction: row;
+  }
+  .time-picker .time-fields button { width: min(96px, 50cqi - 42px); }
+}
+@container (min-width: 520px) {
+  .time-picker[data-orientation="horizontal"] .time-body { flex-direction: row; }
+  .time-picker[data-orientation="horizontal"] .time-controls { width: 228px; }
+}
+@container (min-width: 240px) {
+  .time-picker[data-orientation="vertical"] .time-controls {
+    --period-direction: column;
+    --period-width: 50px;
+    --period-height: 40px;
+  }
+}
+@container (240px <= width < 520px) {
+  .time-body:has(.time-clock:not([hidden])) .time-controls {
+    --period-direction: column;
+    --period-width: 50px;
+    --period-height: 40px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .time-picker { --time-spatial: 0ms; --time-effects: 0ms; }
+}

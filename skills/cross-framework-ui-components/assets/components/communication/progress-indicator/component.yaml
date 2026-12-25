@@ -1,0 +1,103 @@
+# Material 3 progress indicators. Keep one configuration per process.
+schema_version: "1.3.0"  # Portable contract.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Shared palette.
+theme: "@/styles/themes/light.yaml"  # Default theme.
+component:  # Registry metadata.
+  name: ProgressIndicator  # Public name.
+  description: Show the progress of a task with a line or ring and an optional moving wave.  # Library summary.
+  version: "1.0.0"  # Initial contract.
+  category: communication  # Read-only status.
+  tags: [progress, loading, linear, circular, determinate, indeterminate, wave]  # Search terms.
+tokens:  # Geometry in logical pixels and timing in milliseconds.
+  primary: { type: color, value: $color_primary, description: Active stroke and stop dot. }  # Foreground.
+  track: { type: color, value: $color_secondary_container, description: Remaining track. }  # A plain indeterminate ring has a transparent remainder.
+  stroke: { type: length, value: 4, description: Round stroke diameter. }  # Both strokes.
+  gap: { type: length, value: 4, description: Clear space between round caps. }  # Excludes cap radii.
+  stop: { type: length, value: 4, description: Determinate linear end dot. }  # At the trailing edge.
+  diameter: { type: length, value: 40, description: Plain circular size. }  # Square.
+  wave_diameter: { type: length, value: 48, description: Wavy circular size. }  # Includes wave peaks.
+  wave_height: { type: length, value: 10, description: Wavy linear height. }  # Includes stroke.
+  linear_amplitude: { type: length, value: 3, description: Linear peak displacement. }  # Active stroke only.
+  circular_amplitude: { type: length, value: 1.6, description: Radial peak displacement. }  # Active arc only.
+  linear_wavelength: { type: length, value: 40, description: Determinate linear wavelength. }  # One wavelength per second.
+  indeterminate_wavelength: { type: length, value: 20, description: Indeterminate linear wavelength. }  # Faster spatial repetition.
+  circular_wavelength: { type: length, value: 15, description: Approximate arc wavelength. }  # Round to a whole number of waves.
+  linear_cycle: { type: number, value: 1750, description: Two staggered segments per cycle in milliseconds. }  # Independent head and tail.
+  circular_cycle: { type: number, value: 6000, description: Three turns plus four quarter turns in milliseconds. }  # Sweep ranges from 10% to 87%.
+  wave_period: { type: number, value: 1000, description: Milliseconds per wavelength. }  # Forward phase.
+properties:  # The host supplies measured progress and decides when the total is known.
+  variant: { type: enum, enum_values: [linear, circular], required: false, default: linear, description: Use the same shape for the same process. }  # Geometry.
+  progress: { type: number, required: false, default: 0.65, description: Fraction complete clamped to zero through one. }  # Ignored when indeterminate.
+  indeterminate: { type: boolean, required: false, default: false, description: Animate an unknown wait without reporting a percentage. }  # No invented progress.
+  wavy: { type: boolean, required: false, default: false, description: Apply a traveling wave only to the active stroke. }  # Optional expressive style.
+  linear_width: { type: length, required: false, default: 240, description: Width of the linear track in logical pixels. }  # Ignored for rings.
+  accessible_name: { type: string, required: false, default: Loading, description: Localized name of the operation. }  # Persistent across modes.
+slots: {}  # No user content.
+state: {}  # Presentation clocks stay in the adapter.
+events: {}  # Non-interactive.
+structure:  # Adapters draw round paths from the normalized fraction and motion phase.
+  id: indicator  # A single progressbar.
+  kind: container  # SVG or native paths share this viewport.
+  layout:  # Reserve full wave bounds, even at zero amplitude.
+    mode: overlay  # Active stroke, track and optional end dot.
+    width: { op: max, args: [{ ref: tokens.stroke }, { ref: properties.linear_width }] }  # At least one cap.
+    height: { op: if, args: [&wave { ref: properties.wavy }, { ref: tokens.wave_height }, { ref: tokens.stroke }] }  # Linear height.
+  style: { foreground_color: { ref: tokens.primary } }  # No background behind the gaps.
+  accessibility:  # Expose measured progress independently of the animation.
+    value: &current { op: if, args: [{ ref: properties.indeterminate }, "", { op: min, args: [1, { op: max, args: [0, { ref: properties.progress }] }] }] }  # Unknown totals have no numeric value.
+variants:  # Linear is the default.
+  - name: circular  # Start at twelve o'clock.
+    description: Draw a clockwise ring in a square viewport.  # No stop dot.
+    when: { op: eq, args: [{ ref: properties.variant }, circular] }  # Host selection.
+    priority: 1  # Replace linear dimensions.
+    overrides:  # Match both sides.
+      - target: indicator  # Root.
+        layout: { width: &side { op: if, args: [*wave, { ref: tokens.wave_diameter }, { ref: tokens.diameter }] }, height: *side }  # Fixed square.
+behavior:  # Display only.
+  state_management: stateless  # No local progress mutations.
+  interactions: []  # Do not take input.
+# Start eligible wave and indeterminate motion on mount, including when remounted with unchanged inputs.
+animations: []  # Adapters interpolate progress for 500ms and run the phase clocks described in component-library.md. Reduced motion paints one stable frame.
+responsive: []  # Use linear_width for available space.
+accessibility:  # One named read-only status.
+  role: progressbar  # No live announcement for animation frames.
+  name: { ref: properties.accessible_name }  # Describe the work.
+  value: *current  # Report the clamped input immediately.
+  focusable: false  # Never a tab stop.
+acceptance:  # Settled geometry and mode checks.
+  behavior:  # The adapter must not change caller-owned values.
+    - name: clamp_progress  # Measured operation.
+      description: Present completed progress without overwriting the input.  # Upper bound.
+      given: { properties.progress: 1.25 }  # Above the maximum.
+      when: []  # Initial state.
+      expect:  # Display and host state are independent.
+        - { type: node, target: indicator, path: accessibility.value, equals: 1 }  # Completed.
+        - { type: value, ref: properties.progress, equals: 1.25 }  # Original input.
+    - name: unknown_total  # Time-based presentation only.
+      description: Suppress the numeric value for an unknown total.  # Do not report the animation phase.
+      given: { properties.indeterminate: true }  # Ignore the supplied fraction.
+      when: []  # Initial state.
+      expect: [{ type: node, target: indicator, path: accessibility.value, equals: "" }]  # No percentage.
+  visual:  # Measure at unit scale.
+    - name: linear  # Default.
+      description: Show a four pixel line and an end dot.  # Determinate.
+      viewport: &viewport { width: 320, height: 180 }  # Shared fixture.
+      given: {}  # Defaults.
+      expect:  # Viewport.
+        - { target: indicator, path: layout.width, equals: 240 }  # Length.
+        - { target: indicator, path: layout.height, equals: 4 }  # Thickness.
+      tolerance: &tolerance { geometry_px: 1, color_channel: 2 }  # Allow rounding.
+    - name: wave  # Linear motion.
+      description: Reserve room for both wave peaks.  # Ignore numeric progress.
+      viewport: *viewport  # Shared fixture.
+      given: { properties.indeterminate: true, properties.wavy: true }  # Two moving segments.
+      expect: [{ target: indicator, path: layout.height, equals: 10 }]  # Stable height.
+      tolerance: *tolerance  # Same tolerance.
+    - name: ring  # Circular motion.
+      description: Use the expressive ring size regardless of line width.  # Square.
+      viewport: *viewport  # Shared fixture.
+      given: { properties.variant: circular, properties.wavy: true }  # Determinate ring.
+      expect:  # Both dimensions.
+        - { target: indicator, path: layout.width, equals: 48 }  # Diameter.
+        - { target: indicator, path: layout.height, equals: 48 }  # Diameter.
+      tolerance: *tolerance  # Same tolerance.

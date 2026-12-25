@@ -1,0 +1,158 @@
+import { Theme } from "theme.slint";
+import { ActivationArea } from "activation-area.slint";
+import { PressFeedback } from "press-feedback.slint";
+
+component SnackbarButton inherits Rectangle {
+    in property <bool> enabled;
+    in property <string> label;
+    in property <color> ink;
+    out property <bool> interacting: input.hovered || input.has-focus;
+    callback activated();
+
+    height: 40px;
+    border-radius: self.height / 2;
+    feedback := PressFeedback {
+        ink: root.ink;
+        disabled: !root.enabled;
+        border-radius: root.border-radius;
+        hovered: input.hovered;
+        pressed: input.pressed || input.keyboard-pressed;
+    }
+    border-color: ink;
+    border-width: input.keyboard-focus ? 2px : 0px;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-enabled: enabled;
+    accessible-action-default => { if root.enabled { root.activated(); } }
+    forward-focus: input;
+    @children
+    input := ActivationArea {
+        enabled: root.enabled;
+        press-started(px, py) => { feedback.ripple(px, py); }
+        activated => { root.activated(); }
+    }
+}
+
+export component Snackbar inherits Rectangle {
+    in property <bool> open: true;
+    in property <string> message: "Settings saved";
+    in property <int> duration-ms: 4000;
+    in property <string> action-label;
+    in property <string> dismiss-label: "Dismiss";
+    callback action-activated();
+    callback dismissed();
+
+    // Keep the outgoing content intact until both springs settle. Read the latest
+    // inputs at handoff so multiple replacements never queue stale actions.
+    private property <string> shown-message;
+    private property <string> shown-action;
+    private property <bool> persistent;
+    private property <bool> actionable: shown-action != "";
+    private property <bool> presenting: open && message == shown-message;
+    private property <float> spatial;
+    private property <float> fade;
+    private property <bool> settled-closed: fade == 0 && spatial == 0;
+    animate spatial { duration: 222ms; easing: spring(0.4); }
+    animate fade { duration: 102ms; easing: spring(0); }
+    function sync() {
+        if root.open && root.settled-closed { root.shown-message = root.message; }
+        if root.presenting {
+            root.shown-action = root.action-label;
+            root.persistent = root.duration-ms <= 0;
+        }
+        root.spatial = root.presenting ? 1 : 0;
+        root.fade = root.presenting ? 1 : 0;
+    }
+    init => { root.sync(); }
+    changed settled-closed => { if root.settled-closed && root.open { root.sync(); } }
+    changed action-label => { if root.presenting { root.shown-action = root.action-label; } }
+    private property <bool> expired;
+    // A second notification with identical text still gets its own interval.
+    public function restart() {
+        root.expired = false;
+        if timeout.running { timeout.restart(); }
+    }
+    changed message => { root.sync(); root.restart(); }
+    changed open => { root.expired = false; root.sync(); }
+    changed duration-ms => {
+        root.expired = false;
+        if root.presenting { root.persistent = root.duration-ms <= 0; }
+    }
+    timeout := Timer {
+        interval: max(1, root.duration-ms) * 1ms;
+        running: root.presenting && !root.persistent && !root.expired && !surface.has-hover
+            && !(root.actionable && action.interacting);
+        triggered => {
+            if self.running {
+                root.expired = true;
+                root.dismissed();
+            }
+        }
+    }
+
+    visible: presenting || !settled-closed;
+    bar := Rectangle {
+        // Transform the whole bar about its center without reflowing the message.
+        transform-origin: { x: self.width / 2, y: self.height / 2 };
+        transform-scale: 0.8 + 0.2 * root.spatial;
+        opacity: clamp(root.fade, 0, 1);
+        width: min(600px, max(0px, parent.width - 32px));
+        height: max(48px, body.preferred-height + 28px);
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 16px;
+        background: Theme.inverse-surface;
+        border-radius: 4px;
+        drop-shadow-offset-y: 4px;
+        drop-shadow-blur: 8px;
+        drop-shadow-color: #0003;
+        accessible-role: groupbox;
+        accessible-enabled: root.presenting;
+
+        surface := TouchArea { enabled: root.presenting && (root.actionable || root.persistent); }
+        body := Text {
+            x: 16px;
+            width: max(0px, action.x - self.x - 8px);
+            text: root.shown-message;
+            wrap: word-wrap;
+            vertical-alignment: center;
+            font-size: 14px;
+            color: Theme.inverse-on-surface;
+            accessible-live-region: root.presenting ? polite : off;
+        }
+        action := SnackbarButton {
+            visible: root.actionable;
+            enabled: root.presenting && root.actionable;
+            width: root.actionable ? min(bar.width / 2, max(48px, caption.preferred-width + 24px)) : 0px;
+            x: dismiss.x - self.width;
+            label: root.shown-action;
+            ink: Theme.inverse-primary;
+            activated => { root.action-activated(); }
+            caption := Text {
+                text: root.shown-action;
+                font-size: 14px;
+                overflow: elide;
+                font-weight: 600;
+                color: Theme.inverse-primary;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+        dismiss := SnackbarButton {
+            visible: root.persistent;
+            enabled: root.presenting && root.persistent;
+            width: root.persistent ? 40px : 0px;
+            x: bar.width - self.width - 8px;
+            label: root.dismiss-label;
+            ink: Theme.inverse-on-surface;
+            activated => { root.dismissed(); }
+            Image {
+                width: 24px;
+                height: self.width;
+                source: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/close.svg");
+                colorize: Theme.inverse-on-surface;
+                accessible-role: none;
+            }
+        }
+    }
+}

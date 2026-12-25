@@ -1,0 +1,213 @@
+# Material 3 interactive list in host-defined reading order.
+schema_version: "1.3.0"  # Portable DSL.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Shared roles.
+theme: "@/styles/themes/light.yaml"  # Overridable.
+component:  # Registry metadata.
+  name: Lists  # Public name.
+  description: Standard or segmented lists with independent trailing actions and optional drag or keyboard reordering.  # Catalog summary.
+  category: layout  # Collection.
+  version: "1.2.0"  # Adds distance-based scrolling during a move.
+  tags: [list, list_item, segmented, selection, drag, reorder]  # Discovery keywords.
+tokens:  # Material list roles.
+  auto_scroll_gain: { type: number, value: 10, description: Vertical scroll speed in logical pixels per second per pixel beyond the ScrollView edge. }  # Signed pointer overshoot times this gain.
+  auto_scroll_max_speed: { type: number, value: 960, description: Maximum auto-scroll speed in logical pixels per second. }  # Cap both directions equally.
+  lifted: { type: color, value: $color_tertiary_container, description: Dragged row and destination tint. }  # Use the active theme.
+  on_lifted: { type: color, value: $color_on_tertiary_container, description: Dragged row content. }  # Pair with lifted.
+  placeholder_opacity: { type: number, value: 0.5, description: Destination tint opacity. }  # Leave the slot translucent.
+  primary: { type: color, value: $color_primary, description: Keyboard focus ring. }  # Inset.
+  surface: { type: color, value: $color_surface, description: Item surface. }  # Rest.
+  ink: { type: color, value: $color_on_surface, description: Headline. }  # High emphasis.
+  secondary: { type: color, value: $color_on_surface_variant, description: Supporting text and icons. }  # Lower emphasis.
+  selected: { type: color, value: $color_secondary_container, description: Selected item fill. }  # Controlled.
+  on_selected: { type: color, value: $color_on_secondary_container, description: Selected item ink. }  # Paired.
+  one_line: { type: length, value: 56, description: Headline only. }  # Minimum heights.
+  two_line: { type: length, value: 72, description: One additional line. }  # Overline or supporting text.
+  three_line: { type: length, value: 88, description: All three text slots. }  # Both.
+  inset: { type: length, value: 16, description: Horizontal inset and leading gap. }  # Logical pixels.
+  icon_size: { type: length, value: 24, description: Icon size. }  # Both ends.
+  segmented_gap: { type: length, value: 2, description: Space between segments. }  # No outer space.
+  radius: { type: length, value: 4, description: Inner corners at rest. }  # Interactive shapes.
+  hover_radius: { type: length, value: 12, description: Hover radius. }  # Medium.
+  active_radius: { type: length, value: 16, description: Outer and active corners. }  # Large.
+  hover_opacity: { type: number, value: 0.08, description: Hover state layer. }  # Above fill.
+  pressed_opacity: { type: number, value: 0.10, description: Pressed state layer. }  # Above fill.
+  disabled_opacity: { type: number, value: 0.38, description: Disabled content. }  # Keep surface opaque.
+properties:  # Item-level optional fields default to empty or false.
+  reorderable: { type: boolean, required: false, default: false, description: Show a trailing drag handle on each row. Disabled rows cannot initiate a move. }  # Preserve fixed lists by default.
+  handle_label: { type: string, required: false, default: Reorder, description: Localized handle label followed by the row headline. }  # Name each handle individually.
+  items:  # Each record has a stable, unique string id and a headline.
+    type: array  # Preserve the caller's alphabetical, numeric or other logical order.
+    required: false  # Provide a preview sample.
+    description: Ordered items with id and headline. Optional overline, supporting_text, leading_icon, trailing_text, action_icon, action_label and disabled.  # Pair each action icon with a label.
+    default:  # Three compact rows.
+      - { id: blue, headline: Blue hour, leading_icon: "@/icons/music-note.svg", trailing_text: "3:42", action_icon: "@/icons/info.svg", action_label: Blue hour details }  # One line.
+      - { id: daybreak, headline: Daybreak, supporting_text: Morning mix, leading_icon: "@/icons/music-note.svg", trailing_text: "2:54", action_icon: "@/icons/info.svg", action_label: Daybreak details }  # Two lines.
+      - { id: first, headline: First light, overline: Favorites, supporting_text: Morning mix, leading_icon: "@/icons/music-note.svg", trailing_text: "4:05", action_icon: "@/icons/info.svg", action_label: First light details }  # Three lines.
+  variant: { type: enum, enum_values: [standard, segmented], required: false, default: standard, description: Continuous rows or separated segments. }  # Segment outer ends are rounded.
+  selected_id: { type: string, required: false, default: "", description: ID highlighted by the owner. }  # Empty for action-only lists.
+  accessible_name: { type: string, required: false, default: Tracks, description: Localized name for the collection. }  # One list.
+slots: {}  # Use structured row content.
+state:  # Transient pointer feedback.
+  dragging: { type: boolean, default: false, description: The adapter tracks one captured handle and applies the lift only to its row. }  # Never store the accepted order here.
+events:  # Independent actions.
+  item_reordered:  # Drop or keyboard move.
+    description: Request one move. The owner removes the item and reinserts it at the final index in a new items array. Preserve selected_id.  # The host may decline.
+    payload:  # Identify the record and both positions.
+      item_id: { type: string, required: true, description: Stable ID of the moved row. }  # Retain identity across reordering.
+      from_index: { type: integer, required: true, description: Original zero-based position. }  # Before removal.
+      to_index: { type: integer, required: true, description: Final zero-based position after removal. }  # No extra decrement on downward moves.
+  item_activated:  # May update selected_id.
+    description: Activate an enabled row.  # Host accepts the ID.
+    payload: { item_id: { type: string, required: true, description: Stable row ID. } }  # No index.
+  action_activated:  # Does not activate the row.
+    description: Invoke an enabled trailing action.  # Selection stays intact.
+    payload: { item_id: { type: string, required: true, description: Stable row ID. } }  # Same identity.
+structure:  # Native adapters repeat row for each item, sizing by populated text slots.
+  id: list  # Ordered column.
+  kind: container  # Embed in a ScrollView when bounded.
+  layout: { mode: column, width: fill, height: auto, gap: 0 }  # Standard.
+  children:  # Row template.
+    - id: row  # Animate each item independently.
+      kind: container  # Independent targets for activation, action and reordering.
+      layout: { mode: row, width: fill, min_height: { ref: tokens.one_line }, align: center, overflow: clip }  # 56, 72 or 88.
+      style: { background_color: { ref: tokens.surface }, foreground_color: { ref: tokens.ink }, corner_radius: { ref: tokens.radius }, translate_y_fraction: 0 }  # Translate from the resting slot.
+      children:  # Per-item body and optional named icon button.
+        - { id: body, kind: container, layout: { mode: row, grow: 1, align: center, gap: { ref: tokens.inset } } }  # Leading icon, text block and metadata.
+        - { id: action, kind: container, layout: { mode: row, width: 48, height: 48 } }  # Omit when action_icon is absent.
+        - id: drag_handle  # Place after any action.
+          kind: container  # Separate pointer target.
+          visible: &reorderable { ref: properties.reorderable }  # No reserved space when hidden.
+          enabled: *reorderable  # Also honor item.disabled.
+          layout: { mode: row, width: 48, height: 48, align: center, justify: center }  # Center the grip.
+          accessibility: { role: button, name: { ref: properties.handle_label }, focusable: true }  # Support Up and Down.
+          children:  # Decorative content.
+            - id: grip  # Two horizontal lines.
+              kind: icon  # Tint the shared mask.
+              asset: "@/icons/drag-handle.svg"  # Keep independent of action_icon.
+              layout: { width: { ref: tokens.icon_size }, height: { ref: tokens.icon_size } }  # Match other row icons.
+              style: { foreground_color: { ref: tokens.secondary } }  # Resting tint.
+    - id: placeholder  # Match the captured height and place behind the prospective slot.
+      kind: container  # Do not add a row to the flow.
+      visible: &dragging { ref: state.dragging }  # Hide on release or cancel.
+      layout: { position: absolute, width: fill, height: { ref: tokens.one_line } }  # Use the measured height for multiline items.
+      style: { background_color: { ref: tokens.lifted }, opacity: { ref: tokens.placeholder_opacity }, corner_radius: { ref: tokens.radius } }  # Show the proposed destination.
+      accessibility: { role: none, hidden: true }  # Exclude from the reading order.
+variants:  # Independent shape and drag feedback.
+  - name: segmented  # Separate adjacent rows.
+    description: Round the first and last ends and add a narrow gap.  # One row has four outer corners.
+    priority: 1  # One layout override.
+    when: { op: eq, args: [{ ref: properties.variant }, segmented] }  # Explicit variant.
+    overrides: [{ target: list, layout: { gap: { ref: tokens.segmented_gap } } }]  # At rest.
+  - name: lifted_row  # Captured instance only.
+    description: Lift the captured row above its siblings and track the pointer directly. Slide crossed rows by the captured height plus the gap.  # Keep untransformed bounds for hit testing.
+    priority: 2  # Override normal row colors.
+    when: *dragging  # During capture only.
+    overrides:  # Preserve row dimensions.
+      - target: row  # Leave neighbors at normal elevation.
+        style:  # Rounded raised surface.
+          background_color: { ref: tokens.lifted }  # Distinct from selection.
+          foreground_color: { ref: tokens.on_lifted }  # Use for all row text.
+          corner_radius: { ref: tokens.active_radius }  # Round all four corners.
+          shadow: { color: "#00000040", offset_x: 0, offset_y: 4, blur_radius: 8 }  # Lift above the slot.
+      - { target: grip, style: { foreground_color: { ref: tokens.on_lifted } } }  # Match the lifted text.
+behavior:  # Disabled rows suppress all three targets.
+  state_management: controlled  # The owner supplies items and selected_id.
+  interactions:  # Pointer, Enter and Space.
+    - name: activate_row  # Row only.
+      description: Request an action on the item.  # Click or key.
+      trigger: { type: activate, target: body }  # Adapter supplies the ID.
+      actions: [{ type: emit_event, event: item_activated, payload: { item_id: { ref: event.value } } }]  # Exactly once.
+    - name: activate_action  # Trailing control only.
+      description: Run the secondary action.  # No bubbling.
+      trigger: { type: activate, target: action }  # Enabled action.
+      actions: [{ type: emit_event, event: action_activated, payload: { item_id: { ref: event.value } } }]  # Exactly once.
+    - name: lift  # Begin pointer tracking.
+      description: Capture the handle. While held outside the nearest vertical ScrollView, auto-scroll continuously at signed overshoot times auto_scroll_gain, capped by auto_scroll_max_speed. Recompute the destination each frame even with a stationary pointer.  # Move the placeholder as the leading edge crosses each neighbor midpoint.
+      trigger: { type: pointer_down, target: drag_handle }  # Handle only.
+      when: *reorderable  # Check before capture.
+      actions: [{ type: set_state, state: dragging, value: true }]  # Show the placeholder.
+    - name: release  # End the gesture.
+      description: Stop auto-scrolling immediately and settle into the order supplied by the owner.  # Do not wait for motion to finish.
+      trigger: { type: pointer_up, target: drag_handle }  # Captured pointer only.
+      actions: &reset [{ type: set_state, state: dragging, value: false }]  # Clear transient feedback.
+    - name: abort  # No move request.
+      description: Cancel on Escape, lost capture, disabled input or changed items. Stop auto-scrolling and discard the proposed move.  # Release the captured pointer.
+      trigger: { type: cancel, target: drag_handle }  # Allow cleanup while disabled.
+      actions: *reset  # Share release cleanup.
+    - name: reorder  # Pointer and keyboard share this path.
+      description: Normalize a completed drop or handle Up or Down key to one in-bounds move. Ignore unchanged positions.  # The adapter measures valid slots.
+      trigger: { type: value_changed, target: drag_handle }  # One proposal per completed move.
+      when: { op: and, args: [*reorderable, { op: ne, args: [{ ref: event.value.from_index }, { ref: event.value.to_index }] }] }  # Suppress no-op moves.
+      actions:  # Keep the public array untouched.
+        - type: emit_event  # Notify the owner.
+          event: item_reordered  # Independent of selection.
+          payload:  # Use adapter-supplied positions.
+            item_id: { ref: event.value.item_id }  # Stable identity.
+            from_index: { ref: event.value.from_index }  # Source slot.
+            to_index: { ref: event.value.to_index }  # Destination slot.
+animations:  # Respect the system motion preference.
+  - { target: row, properties: [style.corner_radius, style.translate_y_fraction], duration_ms: 320, easing: expressive_fast_spatial, respect_reduced_motion: true }  # Shift neighbors and settle on release. Never delay pointer tracking.
+  - { target: row, properties: [style.background_color, style.foreground_color, style.shadow], duration_ms: 200, easing: expressive_effects, respect_reduced_motion: true }  # Fade elevation and color together.
+responsive: []  # Fill the available width and ellipsize individual text lines.
+accessibility: { role: list, name: { ref: properties.accessible_name }, focusable: false }  # Focus the buttons in row order.
+acceptance:  # Controlled actions.
+  behavior:  # Supply the normalized ID.
+    - name: row_action  # Primary.
+      description: Activate the first track.  # Stable ID.
+      given: {}  # Default items.
+      when: [{ trigger: { type: activate, target: body }, data: { value: blue } }]  # Pointer or keyboard.
+      expect: [{ type: event, event: item_activated, count: 1, payload: { item_id: blue } }]  # Request.
+    - name: details  # Secondary.
+      description: Open details independently.  # No primary action.
+      given: { properties.selected_id: blue }  # Other row selected.
+      when: [{ trigger: { type: activate, target: action }, data: { value: daybreak } }]  # Info.
+      expect: [{ type: event, event: action_activated, count: 1, payload: { item_id: daybreak } }, { type: event, event: item_activated, count: 0 }]  # Separate events.
+    - name: drop  # Move down one slot.
+      description: Move Daybreak below First light without activation or a change of selection.  # Exercise the independent handle.
+      given: { properties.reorderable: true, properties.selected_id: daybreak }  # Select the moving row.
+      when:  # Simulate a completed drag.
+        - &press { trigger: { type: pointer_down, target: drag_handle } }  # Start capture.
+        - { trigger: { type: pointer_up, target: drag_handle } }  # Clear the lift.
+        - &move { trigger: { type: value_changed, target: drag_handle }, data: { value: { literal: &proposal { item_id: daybreak, from_index: 1, to_index: 2 } } } }  # Propose the final position.
+      expect:  # Check all three events.
+        - { type: event, event: item_reordered, count: 1, payload: *proposal }  # Emit once.
+        - { type: event, event: item_activated, count: 0 }  # No row click.
+        - { type: event, event: action_activated, count: 0 }  # No trailing action.
+        - { type: value, ref: state.dragging, equals: false }  # No stale lift.
+        - { type: value, ref: properties.selected_id, equals: daybreak }  # Keep identity.
+    - name: cancel  # Interrupted capture.
+      description: Discard the drag and clear the lifted appearance.  # Exercise cancellation cleanup.
+      given: { properties.reorderable: true }  # Enable handles.
+      when: [*press, { trigger: { type: cancel, target: drag_handle } }]  # Abort before release.
+      expect: &unchanged [{ type: value, ref: state.dragging, equals: false }, { type: event, event: item_reordered, count: 0 }]  # No owner update.
+    - name: scroll_while_held  # The adapter measures the enclosing ScrollView.
+      description: Hold the pointer 20px below the bottom edge for 0.5s with room to scroll. Advance by 100px without committing a move.  # Verify native offsets separately.
+      given: { properties.reorderable: true }  # Use a bounded ScrollView.
+      when: [*press]  # Keep capture through scroll ticks.
+      expect: [{ type: value, ref: state.dragging, equals: true }, { type: event, event: item_reordered, count: 0 }]  # Wait for release.
+    - name: fixed_order  # Default mode.
+      description: Ignore reorder input by default.  # Guard against accidental movement.
+      given: {}  # Use defaults.
+      when: [*press, *move]  # Attempt the same move.
+      expect: *unchanged  # No state change.
+    - name: same_index  # Unchanged position.
+      description: Ignore a drop back at the original position.  # Suppress redundant notifications.
+      given: { properties.reorderable: true }  # Allow reordering.
+      when: [{ trigger: { type: value_changed, target: drag_handle }, data: { value: { literal: { item_id: blue, from_index: 0, to_index: 0 } } } }]  # Propose the first slot again.
+      expect: *unchanged  # No move.
+  visual:  # Check the two layout modes.
+    - name: lift  # Captured appearance.
+      description: Show the destination and elevate the captured row.  # Measure the transient state.
+      viewport: { width: 360, height: 280 }  # Compact width.
+      given: { properties.reorderable: true, state.dragging: true }  # Simulate capture.
+      expect:  # Verify placement feedback.
+        - { target: drag_handle, path: layout.width, equals: 48 }  # Hit target.
+        - { target: row, path: style.shadow.offset_y, equals: 4 }  # Elevation.
+        - { target: placeholder, path: style.opacity, equals: 0.5 }  # Tint strength.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rounding.
+    - name: gap  # Two pixels.
+      description: Separate segments.  # No extra outside margin.
+      viewport: { width: 360, height: 280 }  # Typical viewport.
+      given: { properties.variant: segmented }  # Trigger variant.
+      expect: [{ target: list, path: layout.gap, equals: 2 }]  # Logical pixels.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Rounding.

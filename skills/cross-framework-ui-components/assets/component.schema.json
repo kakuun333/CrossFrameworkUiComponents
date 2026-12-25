@@ -1,0 +1,2790 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cross-Framework UI Component Specification",
+  "description": "Portable component contract for structure, appearance, behavior and acceptance tests.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "description": "Component DSL schema version.",
+      "const": "1.3.0"
+    },
+    "component": {
+      "$ref": "#/$defs/component"
+    },
+    "tokens": {
+      "type": "object",
+      "description": "Local typed design tokens.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/token"
+      }
+    },
+    "properties": {
+      "type": "object",
+      "description": "Public component input contract.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/property"
+      }
+    },
+    "slots": {
+      "type": "object",
+      "description": "Named content insertion points.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/slot"
+      }
+    },
+    "state": {
+      "type": "object",
+      "description": "Private mutable state.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/stateField"
+      }
+    },
+    "events": {
+      "type": "object",
+      "description": "Public event contract.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/event"
+      }
+    },
+    "structure": {
+      "$ref": "#/$defs/node"
+    },
+    "variants": {
+      "type": "array",
+      "description": "Conditional overrides applied after the base structure.",
+      "items": {
+        "$ref": "#/$defs/variant"
+      }
+    },
+    "behavior": {
+      "$ref": "#/$defs/behavior"
+    },
+    "animations": {
+      "type": "array",
+      "description": "Transitions of resolved visual properties.",
+      "items": {
+        "$ref": "#/$defs/transition"
+      }
+    },
+    "responsive": {
+      "type": "array",
+      "description": "Viewport-based overrides applied before conditional variants.",
+      "items": {
+        "$ref": "#/$defs/breakpoint"
+      }
+    },
+    "accessibility": {
+      "$ref": "#/$defs/accessibility"
+    },
+    "acceptance": {
+      "$ref": "#/$defs/acceptance"
+    },
+    "stylesheets": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^.+\\.ya?ml$"
+      },
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "Stylesheet paths relative to this component."
+    },
+    "theme": {
+      "type": "string",
+      "pattern": "^.+\\.ya?ml$",
+      "description": "Default theme path relative to this component. Requires stylesheets."
+    }
+  },
+  "required": [
+    "schema_version",
+    "component",
+    "tokens",
+    "properties",
+    "slots",
+    "state",
+    "events",
+    "structure",
+    "variants",
+    "behavior",
+    "animations",
+    "responsive",
+    "accessibility",
+    "acceptance"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "scalar": {
+      "type": [
+        "string",
+        "number",
+        "boolean",
+        "null"
+      ],
+      "description": "A literal scalar value; use the literal wrapper for arrays or objects."
+    },
+    "binding": {
+      "type": "object",
+      "description": "A named value binding; no framework-specific expression strings.",
+      "properties": {
+        "ref": {
+          "type": "string",
+          "description": "Reference to a named value in the canonical component context.",
+          "pattern": "^(properties|state|tokens|event|environment)\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$"
+        }
+      },
+      "required": [
+        "ref"
+      ],
+      "additionalProperties": false
+    },
+    "operation": {
+      "type": "object",
+      "description": "Portable expression operation.",
+      "properties": {
+        "op": {
+          "type": "string",
+          "enum": [
+            "not",
+            "and",
+            "or",
+            "eq",
+            "ne",
+            "lt",
+            "lte",
+            "gt",
+            "gte",
+            "add",
+            "sub",
+            "mul",
+            "div",
+            "min",
+            "max",
+            "if"
+          ],
+          "description": "A portable, side-effect-free operation."
+        },
+        "args": {
+          "type": "array",
+          "description": "Operands, evaluated according to the operation.",
+          "items": {
+            "$ref": "#/$defs/expression"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "op",
+        "args"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "not"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "args": {
+                "minItems": 1,
+                "maxItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "enum": [
+                  "eq",
+                  "ne",
+                  "lt",
+                  "lte",
+                  "gt",
+                  "gte",
+                  "sub",
+                  "div"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "args": {
+                "minItems": 2,
+                "maxItems": 2
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "enum": [
+                  "and",
+                  "or",
+                  "add",
+                  "mul",
+                  "min",
+                  "max"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "args": {
+                "minItems": 2
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "if"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "args": {
+                "minItems": 3,
+                "maxItems": 3
+              }
+            }
+          }
+        }
+      ]
+    },
+    "expression": {
+      "description": "Literal, structured literal, named reference or pure expression.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/scalar"
+        },
+        {
+          "$ref": "#/$defs/binding"
+        },
+        {
+          "$ref": "#/$defs/operation"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "literal": {
+              "type": [
+                "array",
+                "object"
+              ],
+              "description": "Literal JSON array or object."
+            }
+          },
+          "required": [
+            "literal"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "colorValue": {
+      "description": "Literal color, color binding or expression.",
+      "anyOf": [
+        {
+          "type": "string",
+          "description": "sRGB hexadecimal color (#RRGGBB or #RRGGBBAA).",
+          "pattern": "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$"
+        },
+        {
+          "$ref": "#/$defs/binding"
+        },
+        {
+          "$ref": "#/$defs/operation"
+        }
+      ]
+    },
+    "lengthValue": {
+      "description": "Non-negative logical-pixel length or binding.",
+      "anyOf": [
+        {
+          "type": "number",
+          "description": "Non-negative logical-pixel length.",
+          "minimum": 0
+        },
+        {
+          "$ref": "#/$defs/binding"
+        },
+        {
+          "$ref": "#/$defs/operation"
+        }
+      ]
+    },
+    "offsetValue": {
+      "description": "Signed logical-pixel offset or binding.",
+      "anyOf": [
+        {
+          "type": "number",
+          "description": "Signed logical-pixel offset."
+        },
+        {
+          "$ref": "#/$defs/binding"
+        },
+        {
+          "$ref": "#/$defs/operation"
+        }
+      ]
+    },
+    "dimensionValue": {
+      "description": "Logical-pixel dimension, auto (intrinsic content), fill (available space), or binding.",
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "number",
+              "description": "Non-negative logical-pixel length.",
+              "minimum": 0
+            },
+            {
+              "enum": [
+                "auto",
+                "fill"
+              ]
+            }
+          ]
+        },
+        {
+          "$ref": "#/$defs/binding"
+        },
+        {
+          "$ref": "#/$defs/operation"
+        }
+      ]
+    },
+    "numberValue": {
+      "description": "Numeric value or binding.",
+      "anyOf": [
+        {
+          "type": "number",
+          "description": "Number."
+        },
+        {
+          "$ref": "#/$defs/binding"
+        },
+        {
+          "$ref": "#/$defs/operation"
+        }
+      ]
+    },
+    "boolValue": {
+      "description": "Boolean value or binding.",
+      "anyOf": [
+        {
+          "type": "boolean",
+          "description": "Boolean."
+        },
+        {
+          "$ref": "#/$defs/binding"
+        },
+        {
+          "$ref": "#/$defs/operation"
+        }
+      ]
+    },
+    "textValue": {
+      "description": "String value or binding.",
+      "anyOf": [
+        {
+          "type": "string",
+          "description": "Text."
+        },
+        {
+          "$ref": "#/$defs/binding"
+        },
+        {
+          "$ref": "#/$defs/operation"
+        }
+      ]
+    },
+    "opacityValue": {
+      "description": "Opacity fraction or binding.",
+      "anyOf": [
+        {
+          "type": "number",
+          "description": "Fraction from 0 to 1.",
+          "minimum": 0,
+          "maximum": 1
+        },
+        {
+          "$ref": "#/$defs/binding"
+        },
+        {
+          "$ref": "#/$defs/operation"
+        }
+      ]
+    },
+    "assetValue": {
+      "description": "Asset key/path or binding; resolve assets from the project.",
+      "anyOf": [
+        {
+          "type": "string",
+          "description": "Asset key or path relative to the component specification.",
+          "minLength": 1
+        },
+        {
+          "$ref": "#/$defs/binding"
+        },
+        {
+          "$ref": "#/$defs/operation"
+        }
+      ]
+    },
+    "insets": {
+      "description": "Uniform logical-pixel inset or explicit four sides.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/lengthValue"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "top": {
+              "$ref": "#/$defs/lengthValue"
+            },
+            "right": {
+              "$ref": "#/$defs/lengthValue"
+            },
+            "bottom": {
+              "$ref": "#/$defs/lengthValue"
+            },
+            "left": {
+              "$ref": "#/$defs/lengthValue"
+            }
+          },
+          "required": [
+            "top",
+            "right",
+            "bottom",
+            "left"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "cornerRadius": {
+      "description": "Uniform corner radius or individually specified corners.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/lengthValue"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "top_left": {
+              "$ref": "#/$defs/lengthValue"
+            },
+            "top_right": {
+              "$ref": "#/$defs/lengthValue"
+            },
+            "bottom_right": {
+              "$ref": "#/$defs/lengthValue"
+            },
+            "bottom_left": {
+              "$ref": "#/$defs/lengthValue"
+            }
+          },
+          "required": [
+            "top_left",
+            "top_right",
+            "bottom_right",
+            "bottom_left"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "component": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Platform-neutral PascalCase component name.",
+          "pattern": "^[A-Z][A-Za-z0-9]*$"
+        },
+        "description": {
+          "type": "string",
+          "description": "Purpose and semantics of the component.",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "description": "Component version using semantic versioning.",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"
+        },
+        "category": {
+          "type": "string",
+          "description": "Optional component category.",
+          "minLength": 1
+        },
+        "tags": {
+          "type": "array",
+          "description": "Optional search tags.",
+          "items": {
+            "type": "string",
+            "description": "Searchable component tag."
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "token": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "color",
+            "length",
+            "number",
+            "string",
+            "boolean",
+            "asset"
+          ],
+          "description": "Token value type."
+        },
+        "value": {
+          "description": "The typed token literal."
+        },
+        "description": {
+          "type": "string",
+          "description": "Purpose of the design token.",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "type",
+        "value",
+        "description"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "boolean"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "number"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "string"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "color"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "description": "sRGB color or a shared color token from a stylesheet.",
+                "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|[$][a-z][a-z0-9_]*)$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "length"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "number",
+                "description": "Non-negative logical-pixel length.",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "asset"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "property": {
+      "type": "object",
+      "description": "Public component input; read-only from component behavior.",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "integer",
+            "number",
+            "string",
+            "enum",
+            "color",
+            "length",
+            "asset",
+            "array",
+            "object"
+          ],
+          "description": "Platform-neutral data type."
+        },
+        "description": {
+          "type": "string",
+          "description": "Human-readable contract for the field.",
+          "minLength": 1
+        },
+        "enum_values": {
+          "type": "array",
+          "description": "Allowed values for enum fields only.",
+          "items": {
+            "type": "string",
+            "description": "Allowed string value."
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "required": {
+          "type": "boolean",
+          "description": "Whether the caller must provide this property."
+        },
+        "default": {
+          "description": "Literal default when the caller omits the property."
+        }
+      },
+      "required": [
+        "type",
+        "description"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "enum"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "enum_values"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "enum_values"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "boolean"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "integer"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "number"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "string"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "enum"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "color"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "string",
+                "description": "sRGB color or a shared color token from a stylesheet.",
+                "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|[$][a-z][a-z0-9_]*)$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "length"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "number",
+                "description": "Non-negative logical-pixel length.",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "asset"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "array"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "array"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "object"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "stateField": {
+      "type": "object",
+      "description": "Internal mutable component state.",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "integer",
+            "number",
+            "string",
+            "enum",
+            "color",
+            "length",
+            "asset",
+            "array",
+            "object"
+          ],
+          "description": "Platform-neutral data type."
+        },
+        "description": {
+          "type": "string",
+          "description": "Human-readable contract for the field.",
+          "minLength": 1
+        },
+        "enum_values": {
+          "type": "array",
+          "description": "Allowed values for enum fields only.",
+          "items": {
+            "type": "string",
+            "description": "Allowed string value."
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "default": {
+          "description": "Initial internal state literal."
+        }
+      },
+      "required": [
+        "type",
+        "description",
+        "default"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "enum"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "enum_values"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "enum_values"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "boolean"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "integer"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "number"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "string"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "enum"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "color"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "string",
+                "description": "sRGB hexadecimal color (#RRGGBB or #RRGGBBAA).",
+                "pattern": "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "length"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "number",
+                "description": "Non-negative logical-pixel length.",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "asset"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "array"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "array"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "object"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "eventField": {
+      "type": "object",
+      "description": "Typed event payload field.",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "integer",
+            "number",
+            "string",
+            "enum",
+            "color",
+            "length",
+            "asset",
+            "array",
+            "object"
+          ],
+          "description": "Platform-neutral data type."
+        },
+        "description": {
+          "type": "string",
+          "description": "Human-readable contract for the field.",
+          "minLength": 1
+        },
+        "enum_values": {
+          "type": "array",
+          "description": "Allowed values for enum fields only.",
+          "items": {
+            "type": "string",
+            "description": "Allowed string value."
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "required": {
+          "type": "boolean",
+          "description": "Whether this payload field is required."
+        }
+      },
+      "required": [
+        "type",
+        "description"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "enum"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "enum_values"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "enum_values"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "slot": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string",
+          "description": "Purpose of the content insertion point.",
+          "minLength": 1
+        },
+        "min_children": {
+          "type": "integer",
+          "description": "Minimum number of child components.",
+          "minimum": 0
+        },
+        "max_children": {
+          "description": "Maximum child count; null means unbounded.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "required": [
+        "description",
+        "min_children",
+        "max_children"
+      ],
+      "additionalProperties": false
+    },
+    "event": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string",
+          "description": "When and why this event is emitted.",
+          "minLength": 1
+        },
+        "payload": {
+          "type": "object",
+          "description": "Named payload fields.",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/eventField"
+          }
+        }
+      },
+      "required": [
+        "description",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "layout": {
+      "type": "object",
+      "description": "Platform-independent geometry and layout instructions.",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "overlay",
+            "row",
+            "column",
+            "grid",
+            "absolute"
+          ],
+          "description": "Layout algorithm used to arrange direct children."
+        },
+        "width": {
+          "$ref": "#/$defs/dimensionValue"
+        },
+        "height": {
+          "$ref": "#/$defs/dimensionValue"
+        },
+        "min_width": {
+          "$ref": "#/$defs/lengthValue"
+        },
+        "min_height": {
+          "$ref": "#/$defs/lengthValue"
+        },
+        "max_width": {
+          "$ref": "#/$defs/lengthValue"
+        },
+        "max_height": {
+          "$ref": "#/$defs/lengthValue"
+        },
+        "padding": {
+          "$ref": "#/$defs/insets"
+        },
+        "margin": {
+          "$ref": "#/$defs/insets"
+        },
+        "gap": {
+          "$ref": "#/$defs/lengthValue"
+        },
+        "justify": {
+          "type": "string",
+          "enum": [
+            "start",
+            "center",
+            "end",
+            "space_between",
+            "space_around",
+            "space_evenly"
+          ],
+          "description": "Alignment along the main axis."
+        },
+        "align": {
+          "type": "string",
+          "enum": [
+            "start",
+            "center",
+            "end",
+            "stretch",
+            "baseline"
+          ],
+          "description": "Alignment along the cross axis."
+        },
+        "align_self": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "start",
+            "center",
+            "end",
+            "stretch",
+            "baseline"
+          ],
+          "description": "Override the parent cross-axis alignment for this node."
+        },
+        "grow": {
+          "description": "Flexible growth factor or binding.",
+          "anyOf": [
+            {
+              "type": "number",
+              "description": "Non-negative growth factor.",
+              "minimum": 0
+            },
+            {
+              "$ref": "#/$defs/binding"
+            },
+            {
+              "$ref": "#/$defs/operation"
+            }
+          ]
+        },
+        "shrink": {
+          "description": "Flexible shrink factor or binding.",
+          "anyOf": [
+            {
+              "type": "number",
+              "description": "Non-negative shrink factor.",
+              "minimum": 0
+            },
+            {
+              "$ref": "#/$defs/binding"
+            },
+            {
+              "$ref": "#/$defs/operation"
+            }
+          ]
+        },
+        "wrap": {
+          "type": "boolean",
+          "description": "Allow row or column contents to wrap."
+        },
+        "position": {
+          "type": "string",
+          "enum": [
+            "flow",
+            "absolute"
+          ],
+          "description": "Whether this node participates in its parent's layout."
+        },
+        "offset_x": {
+          "$ref": "#/$defs/offsetValue"
+        },
+        "offset_y": {
+          "$ref": "#/$defs/offsetValue"
+        },
+        "anchor_x": {
+          "type": "string",
+          "enum": [
+            "start",
+            "center",
+            "end"
+          ],
+          "description": "Horizontal reference edge for absolute placement."
+        },
+        "anchor_y": {
+          "type": "string",
+          "enum": [
+            "start",
+            "center",
+            "end"
+          ],
+          "description": "Vertical reference edge for absolute placement."
+        },
+        "z_index": {
+          "type": "integer",
+          "description": "Sibling stacking order."
+        },
+        "overflow": {
+          "type": "string",
+          "enum": [
+            "visible",
+            "clip",
+            "scroll"
+          ],
+          "description": "How content exceeding the node bounds is handled."
+        },
+        "grid_columns": {
+          "type": "integer",
+          "description": "Number of equal grid columns.",
+          "minimum": 1
+        },
+        "grid_rows": {
+          "type": "integer",
+          "description": "Number of equal grid rows.",
+          "minimum": 1
+        },
+        "grid_column": {
+          "type": "integer",
+          "description": "Zero-based grid column index.",
+          "minimum": 0
+        },
+        "grid_row": {
+          "type": "integer",
+          "description": "Zero-based grid row index.",
+          "minimum": 0
+        },
+        "column_span": {
+          "type": "integer",
+          "description": "Number of grid columns occupied.",
+          "minimum": 1
+        },
+        "row_span": {
+          "type": "integer",
+          "description": "Number of grid rows occupied.",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "shadow": {
+      "type": "object",
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/colorValue"
+        },
+        "offset_x": {
+          "$ref": "#/$defs/offsetValue"
+        },
+        "offset_y": {
+          "$ref": "#/$defs/offsetValue"
+        },
+        "blur_radius": {
+          "$ref": "#/$defs/lengthValue"
+        },
+        "spread_radius": {
+          "$ref": "#/$defs/offsetValue"
+        }
+      },
+      "required": [
+        "color",
+        "offset_x",
+        "offset_y",
+        "blur_radius"
+      ],
+      "additionalProperties": false
+    },
+    "typography": {
+      "type": "object",
+      "description": "Text rendering contract.",
+      "properties": {
+        "font_family": {
+          "$ref": "#/$defs/textValue"
+        },
+        "font_size": {
+          "$ref": "#/$defs/lengthValue"
+        },
+        "font_weight": {
+          "description": "Font weight or binding.",
+          "anyOf": [
+            {
+              "type": "integer",
+              "description": "Font weight (100–900).",
+              "minimum": 100,
+              "maximum": 900
+            },
+            {
+              "$ref": "#/$defs/binding"
+            },
+            {
+              "$ref": "#/$defs/operation"
+            }
+          ]
+        },
+        "line_height": {
+          "$ref": "#/$defs/lengthValue"
+        },
+        "letter_spacing": {
+          "$ref": "#/$defs/offsetValue"
+        },
+        "color": {
+          "$ref": "#/$defs/colorValue"
+        },
+        "horizontal_align": {
+          "type": "string",
+          "enum": [
+            "start",
+            "center",
+            "end"
+          ],
+          "description": "Horizontal text alignment."
+        },
+        "vertical_align": {
+          "type": "string",
+          "enum": [
+            "start",
+            "center",
+            "end"
+          ],
+          "description": "Vertical text alignment."
+        },
+        "wrap": {
+          "type": "boolean",
+          "description": "Wrap text across lines."
+        },
+        "overflow": {
+          "type": "string",
+          "enum": [
+            "clip",
+            "ellipsis",
+            "visible"
+          ],
+          "description": "Text overflow behavior."
+        },
+        "max_lines": {
+          "type": "integer",
+          "description": "Maximum number of visible text lines.",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "style": {
+      "type": "object",
+      "description": "Paint and typography properties.",
+      "properties": {
+        "background_color": {
+          "$ref": "#/$defs/colorValue"
+        },
+        "background_image": {
+          "$ref": "#/$defs/assetValue"
+        },
+        "background_fit": {
+          "type": "string",
+          "enum": [
+            "contain",
+            "cover",
+            "stretch",
+            "center"
+          ],
+          "description": "How the background image is fitted."
+        },
+        "foreground_color": {
+          "$ref": "#/$defs/colorValue"
+        },
+        "opacity": {
+          "$ref": "#/$defs/opacityValue"
+        },
+        "scale": {
+          "description": "Uniform visual scale independent of layout.",
+          "$ref": "#/$defs/numberValue"
+        },
+        "rotation_degrees": {
+          "description": "Clockwise rotation in degrees around the transform origin, independent of layout.",
+          "$ref": "#/$defs/numberValue"
+        },
+        "translate_y_fraction": {
+          "description": "Vertical visual offset as a fraction of the node height, independent of layout.",
+          "$ref": "#/$defs/numberValue"
+        },
+        "transform_origin": {
+          "description": "Fixed point for visual scaling. Defaults to the center.",
+          "type": "string",
+          "enum": ["center", "bottom_center", "anchor"]
+        },
+        "points": {
+          "description": "Polyline vertices as local logical-pixel coordinate pairs.",
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": { "type": "number" }
+          }
+        },
+        "stroke_width": {
+          "description": "Polyline stroke thickness in logical pixels.",
+          "$ref": "#/$defs/lengthValue"
+        },
+        "border_color": {
+          "$ref": "#/$defs/colorValue"
+        },
+        "border_width": {
+          "$ref": "#/$defs/lengthValue"
+        },
+        "corner_radius": {
+          "$ref": "#/$defs/cornerRadius"
+        },
+        "shadow": {
+          "$ref": "#/$defs/shadow"
+        },
+        "typography": {
+          "$ref": "#/$defs/typography"
+        },
+        "cursor": {
+          "type": "string",
+          "enum": [
+            "default",
+            "pointer",
+            "text",
+            "not_allowed"
+          ],
+          "description": "Semantic pointer cursor; only when available."
+        }
+      },
+      "additionalProperties": false
+    },
+    "accessibility": {
+      "type": "object",
+      "description": "Accessibility semantics for a node or component.",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": [
+            "none",
+            "group",
+            "button",
+            "switch",
+            "checkbox",
+            "radio",
+            "slider",
+            "scrollbar",
+            "spinbutton",
+            "textbox",
+            "label",
+            "image",
+            "list",
+            "listitem",
+            "tab",
+            "tabpanel",
+            "menu",
+            "menuitem",
+            "dialog",
+            "tooltip",
+            "status",
+            "progressbar",
+            "separator",
+            "navigation",
+            "custom"
+          ],
+          "description": "Semantic accessibility role."
+        },
+        "name": {
+          "$ref": "#/$defs/textValue"
+        },
+        "description": {
+          "$ref": "#/$defs/textValue"
+        },
+        "value": {
+          "$ref": "#/$defs/expression"
+        },
+        "checked": {
+          "$ref": "#/$defs/boolValue"
+        },
+        "disabled": {
+          "$ref": "#/$defs/boolValue"
+        },
+        "hidden": {
+          "$ref": "#/$defs/boolValue"
+        },
+        "focusable": {
+          "$ref": "#/$defs/boolValue"
+        },
+        "tab_index": {
+          "type": "integer",
+          "description": "Logical tab order; -1 excludes from sequential focus.",
+          "minimum": -1
+        }
+      },
+      "additionalProperties": false
+    },
+    "eventForwarding": {
+      "type": "object",
+      "description": "Emit one public parent event per child emission on this instance.",
+      "properties": {
+        "event": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "description": "Event declared by the parent."
+        },
+        "payload": {
+          "type": "object",
+          "description": "Map parent payload keys to child payload keys. Use {} for an empty payload.",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          }
+        }
+      },
+      "required": ["event", "payload"],
+      "additionalProperties": false
+    },
+    "node": {
+      "type": "object",
+      "description": "A recursive platform-neutral visual node.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable snake_case identifier.",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "container",
+            "text",
+            "image",
+            "icon",
+            "polyline",
+            "slot",
+            "input",
+            "component",
+            "separator"
+          ],
+          "description": "Portable structural primitive."
+        },
+        "layout": {
+          "$ref": "#/$defs/layout"
+        },
+        "style": {
+          "$ref": "#/$defs/style"
+        },
+        "visible": {
+          "$ref": "#/$defs/boolValue"
+        },
+        "enabled": {
+          "$ref": "#/$defs/boolValue"
+        },
+        "text": {
+          "$ref": "#/$defs/textValue"
+        },
+        "asset": {
+          "$ref": "#/$defs/assetValue"
+        },
+        "slot": {
+          "type": "string",
+          "description": "Stable snake_case identifier.",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "component": {
+          "type": "string",
+          "description": "Platform-neutral PascalCase component name.",
+          "pattern": "^[A-Z][A-Za-z0-9]*$"
+        },
+        "component_properties": {
+          "type": "object",
+          "description": "Property bindings for a nested component.",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/expression"
+          }
+        },
+        "component_events": {
+          "type": "object",
+          "description": "Only for component nodes. Bind each child event by name on this instance.",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/eventForwarding"
+          }
+        },
+        "input": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "text",
+                "password",
+                "number",
+                "search",
+                "multiline"
+              ],
+              "description": "Semantic input control type."
+            },
+            "value": {
+              "$ref": "#/$defs/expression"
+            },
+            "outline_label": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$",
+              "description": "Sibling text node to exclude from the top outline while floating."
+            },
+            "placeholder": {
+              "$ref": "#/$defs/textValue"
+            },
+            "read_only": {
+              "$ref": "#/$defs/boolValue"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "accessibility": {
+          "$ref": "#/$defs/accessibility"
+        },
+        "children": {
+          "type": "array",
+          "description": "Ordered child nodes. Sibling order is significant.",
+          "items": {
+            "$ref": "#/$defs/node"
+          }
+        },
+        "classes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Stylesheet classes in ascending precedence, before inline layout and style."
+        }
+      },
+      "required": [
+        "id",
+        "kind"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "text"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "text"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "image"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "asset"
+            ]
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "polyline" } }, "required": ["kind"] },
+          "then": {
+            "required": ["style"],
+            "properties": { "style": { "required": ["points", "stroke_width", "foreground_color"] } }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "icon"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "asset"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "slot"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "slot"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "input"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "component"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "component"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": ["component_events"]
+            }
+          }
+        }
+      ]
+    },
+    "override": {
+      "type": "object",
+      "description": "Partial changes applied to an identified structural node.",
+      "properties": {
+        "target": {
+          "type": "string",
+          "description": "Stable snake_case identifier.",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "layout": {
+          "$ref": "#/$defs/layout"
+        },
+        "style": {
+          "$ref": "#/$defs/style"
+        },
+        "visible": {
+          "$ref": "#/$defs/boolValue"
+        },
+        "enabled": {
+          "$ref": "#/$defs/boolValue"
+        },
+        "text": {
+          "$ref": "#/$defs/textValue"
+        },
+        "asset": {
+          "$ref": "#/$defs/assetValue"
+        },
+        "accessibility": {
+          "$ref": "#/$defs/accessibility"
+        }
+      },
+      "required": [
+        "target"
+      ],
+      "additionalProperties": false
+    },
+    "variant": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Stable snake_case identifier.",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "description": {
+          "type": "string",
+          "description": "Purpose of the conditional visual variant.",
+          "minLength": 1
+        },
+        "when": {
+          "$ref": "#/$defs/expression"
+        },
+        "priority": {
+          "type": "integer",
+          "description": "Application order; higher priority is applied later.",
+          "minimum": 0
+        },
+        "overrides": {
+          "type": "array",
+          "description": "Node overrides applied while the condition is true.",
+          "items": {
+            "$ref": "#/$defs/override"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "when",
+        "priority",
+        "overrides"
+      ],
+      "additionalProperties": false
+    },
+    "trigger": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "activate",
+            "pointer_enter",
+            "pointer_leave",
+            "pointer_down",
+            "pointer_up",
+            "focus_in",
+            "focus_out",
+            "key_down",
+            "key_up",
+            "value_changed",
+            "scroll",
+            "cancel"
+          ],
+          "description": "Normalized user-interaction trigger."
+        },
+        "target": {
+          "type": "string",
+          "description": "Stable snake_case identifier.",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "key": {
+          "type": "string",
+          "enum": [
+            "enter",
+            "space",
+            "escape",
+            "tab",
+            "arrow_up",
+            "arrow_down",
+            "arrow_left",
+            "arrow_right",
+            "home",
+            "end",
+            "delete",
+            "backspace"
+          ],
+          "description": "Normalized key name for key events."
+        }
+      },
+      "required": [
+        "type",
+        "target"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "key_down",
+                  "key_up"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "key"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "key"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "action": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "emit_event"
+            },
+            "event": {
+              "type": "string",
+              "description": "Stable snake_case identifier.",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "payload": {
+              "type": "object",
+              "description": "Payload expressions indexed by event-field name.",
+              "propertyNames": {
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/expression"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "event",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "set_state"
+            },
+            "state": {
+              "type": "string",
+              "description": "Stable snake_case identifier.",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "value": {
+              "$ref": "#/$defs/expression"
+            }
+          },
+          "required": [
+            "type",
+            "state",
+            "value"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "interaction": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Stable snake_case identifier.",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "description": {
+          "type": "string",
+          "description": "Purpose of this interaction.",
+          "minLength": 1
+        },
+        "trigger": {
+          "$ref": "#/$defs/trigger"
+        },
+        "when": {
+          "$ref": "#/$defs/expression"
+        },
+        "actions": {
+          "type": "array",
+          "description": "Ordered actions performed when the condition is true.",
+          "items": {
+            "$ref": "#/$defs/action"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "trigger",
+        "actions"
+      ],
+      "additionalProperties": false
+    },
+    "behavior": {
+      "type": "object",
+      "properties": {
+        "state_management": {
+          "type": "string",
+          "enum": [
+            "controlled",
+            "uncontrolled",
+            "stateless",
+            "hybrid"
+          ],
+          "description": "Ownership of state: public input, internal state, no state, or a documented combination."
+        },
+        "interactions": {
+          "type": "array",
+          "description": "Declarative mappings from normalized input to state changes or emitted events.",
+          "items": {
+            "$ref": "#/$defs/interaction"
+          }
+        }
+      },
+      "required": [
+        "state_management",
+        "interactions"
+      ],
+      "additionalProperties": false
+    },
+    "transition": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "description": "Optional condition evaluated before the change.",
+          "$ref": "#/$defs/expression"
+        },
+        "when": {
+          "description": "Optional condition evaluated after the change.",
+          "$ref": "#/$defs/expression"
+        },
+        "target": {
+          "type": "string",
+          "description": "Stable snake_case identifier.",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "properties": {
+          "type": "array",
+          "description": "Properties to animate when their resolved value changes.",
+          "items": {
+            "type": "string",
+            "description": "Dotted layout/style property path.",
+            "pattern": "^(layout|style)\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "duration_ms": {
+          "type": "integer",
+          "description": "Animation duration in milliseconds.",
+          "minimum": 0
+        },
+        "delay_ms": {
+          "type": "integer",
+          "description": "Optional animation delay in milliseconds.",
+          "minimum": 0
+        },
+        "easing": {
+          "type": "string",
+          "enum": [
+            "linear",
+            "ease_in",
+            "ease_out",
+            "ease_in_out",
+            "expressive_spatial",
+            "expressive_fast_spatial",
+            "expressive_fast_effects",
+            "expressive_effects",
+            "standard_accelerate",
+            "standard_decelerate",
+            "emphasized_decelerate",
+            "emphasized_accelerate"
+          ],
+          "description": "Normalized easing curve."
+        },
+        "respect_reduced_motion": {
+          "type": "boolean",
+          "description": "Disable animation when reduced motion is requested."
+        }
+      },
+      "required": [
+        "target",
+        "properties",
+        "duration_ms",
+        "easing"
+      ],
+      "additionalProperties": false
+    },
+    "breakpoint": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Stable snake_case identifier.",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "description": {
+          "type": "string",
+          "description": "Purpose of this responsive configuration.",
+          "minLength": 1
+        },
+        "min_width": {
+          "type": "number",
+          "description": "Non-negative logical-pixel length.",
+          "minimum": 0
+        },
+        "max_width": {
+          "type": "number",
+          "description": "Non-negative logical-pixel length.",
+          "minimum": 0
+        },
+        "min_height": {
+          "type": "number",
+          "description": "Non-negative logical-pixel length.",
+          "minimum": 0
+        },
+        "max_height": {
+          "type": "number",
+          "description": "Non-negative logical-pixel length.",
+          "minimum": 0
+        },
+        "priority": {
+          "type": "integer",
+          "description": "Application order; higher priority is applied later.",
+          "minimum": 0
+        },
+        "overrides": {
+          "type": "array",
+          "description": "Node overrides applied when all specified viewport limits match.",
+          "items": {
+            "$ref": "#/$defs/override"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "priority",
+        "overrides"
+      ],
+      "additionalProperties": false
+    },
+    "given": {
+      "type": "object",
+      "description": "Initial property/state values, addressed by qualified names.",
+      "propertyNames": {
+        "pattern": "^(properties|state)\\.[a-z][a-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/expression"
+      }
+    },
+    "testStep": {
+      "type": "object",
+      "properties": {
+        "trigger": {
+          "$ref": "#/$defs/trigger"
+        },
+        "data": {
+          "type": "object",
+          "description": "Normalized event data supplied to the interaction.",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/expression"
+          }
+        }
+      },
+      "required": [
+        "trigger"
+      ],
+      "additionalProperties": false
+    },
+    "assertion": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "event"
+            },
+            "event": {
+              "type": "string",
+              "description": "Stable snake_case identifier.",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "count": {
+              "type": "integer",
+              "description": "Expected number of emissions.",
+              "minimum": 0
+            },
+            "payload": {
+              "type": "object",
+              "description": "Expected event payload values.",
+              "propertyNames": {
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/expression"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "event",
+            "count"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "value"
+            },
+            "ref": {
+              "type": "string",
+              "description": "Qualified property or state reference.",
+              "pattern": "^(properties|state)\\.[a-z][a-z0-9_]*$"
+            },
+            "equals": {
+              "$ref": "#/$defs/expression"
+            }
+          },
+          "required": [
+            "type",
+            "ref",
+            "equals"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "node"
+            },
+            "target": {
+              "type": "string",
+              "description": "Stable snake_case identifier.",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "path": {
+              "type": "string",
+              "description": "Resolved node attribute or nested property path.",
+              "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$"
+            },
+            "equals": {
+              "$ref": "#/$defs/expression"
+            }
+          },
+          "required": [
+            "type",
+            "target",
+            "path",
+            "equals"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "behaviorTest": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Stable snake_case identifier.",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "description": {
+          "type": "string",
+          "description": "What this scenario verifies.",
+          "minLength": 1
+        },
+        "given": {
+          "$ref": "#/$defs/given"
+        },
+        "when": {
+          "type": "array",
+          "description": "Ordered normalized input sequence.",
+          "items": {
+            "$ref": "#/$defs/testStep"
+          }
+        },
+        "expect": {
+          "type": "array",
+          "description": "Required outcomes.",
+          "items": {
+            "$ref": "#/$defs/assertion"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "given",
+        "when",
+        "expect"
+      ],
+      "additionalProperties": false
+    },
+    "visualTest": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Stable snake_case identifier.",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "description": {
+          "type": "string",
+          "description": "What this visual scenario verifies.",
+          "minLength": 1
+        },
+        "viewport": {
+          "type": "object",
+          "properties": {
+            "width": {
+              "type": "number",
+              "description": "Non-negative logical-pixel length.",
+              "minimum": 0
+            },
+            "height": {
+              "type": "number",
+              "description": "Non-negative logical-pixel length.",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "width",
+            "height"
+          ],
+          "additionalProperties": false
+        },
+        "given": {
+          "$ref": "#/$defs/given"
+        },
+        "expect": {
+          "type": "array",
+          "description": "Resolved node properties to compare.",
+          "items": {
+            "$ref": "#/$defs/nodeAssertion"
+          },
+          "minItems": 1
+        },
+        "reference_image": {
+          "type": "string",
+          "description": "Optional golden screenshot path relative to the specification.",
+          "minLength": 1
+        },
+        "tolerance": {
+          "type": "object",
+          "properties": {
+            "geometry_px": {
+              "type": "number",
+              "description": "Non-negative logical-pixel length.",
+              "minimum": 0
+            },
+            "color_channel": {
+              "type": "integer",
+              "description": "Maximum channel difference (0–255).",
+              "minimum": 0,
+              "maximum": 255
+            }
+          },
+          "required": [
+            "geometry_px",
+            "color_channel"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "viewport",
+        "given",
+        "expect",
+        "tolerance"
+      ],
+      "additionalProperties": false
+    },
+    "nodeAssertion": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "type": "string",
+          "description": "Stable snake_case identifier.",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "path": {
+          "type": "string",
+          "description": "Resolved node attribute or nested property path.",
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$"
+        },
+        "equals": {
+          "$ref": "#/$defs/expression"
+        }
+      },
+      "required": [
+        "target",
+        "path",
+        "equals"
+      ],
+      "additionalProperties": false
+    },
+    "acceptance": {
+      "type": "object",
+      "properties": {
+        "behavior": {
+          "type": "array",
+          "description": "Framework-independent behavior tests.",
+          "items": {
+            "$ref": "#/$defs/behaviorTest"
+          }
+        },
+        "visual": {
+          "type": "array",
+          "description": "Framework-independent visual tests.",
+          "items": {
+            "$ref": "#/$defs/visualTest"
+          }
+        }
+      },
+      "required": [
+        "behavior",
+        "visual"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "dependentRequired": {
+    "theme": [
+      "stylesheets"
+    ]
+  }
+}

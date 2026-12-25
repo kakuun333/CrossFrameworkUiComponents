@@ -1,0 +1,211 @@
+# Material 3 search. The host owns the query and decides how to navigate.
+schema_version: "1.3.0"  # Portable DSL.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Shared theme roles.
+theme: "@/styles/themes/light.yaml"  # Default appearance.
+component:  # Library metadata.
+  name: Search  # Public component name.
+  description: Search a page or the entire app with live suggestions and keyboard selection.  # Registry summary.
+  version: "1.1.0"  # Draggable overflow indicator.
+  category: navigation  # Query-based navigation.
+  tags: [search, query, suggestions, results, app_bar]  # Discovery.
+
+tokens:  # Apply to the field and the repeated results.
+  surface: { type: color, value: $color_surface_container_high, description: Search field fill. }  # High container.
+  ink: { type: color, value: $color_on_surface, description: Query and leading icon. }  # Main content.
+  muted: { type: color, value: $color_on_surface_variant, description: Placeholder and trailing icons. }  # Supporting text.
+  primary: { type: color, value: $color_primary, description: Focus and cursor. }  # Editing feedback.
+  selected: { type: color, value: $color_secondary_container, description: Highlighted suggestion. }  # Keyboard feedback.
+  row_height: { type: length, value: 48, description: Suggestion row height. }  # Five visible rows.
+properties:  # Controlled text with an ordered set of phrases.
+  variant: { type: enum, required: false, default: bar, enum_values: [bar, app_bar], description: Local field or global app bar. }  # Scope belongs to the host.
+  query: { type: string, required: false, default: "", description: Accepted search text. }  # Read-only input.
+  placeholder: { type: string, required: false, default: Search settings, description: Hint describing the search scope. }  # Also names the editor.
+  suggestions:  # Match the query against each phrase, ignoring case.
+    type: array  # Ordered unique strings.
+    required: false  # Use sample settings when omitted.
+    default: [Profile name, Email, Notifications, Audio mode, Volume, Balance, Range]  # Example phrases.
+    description: Candidate keywords or phrases in display order.  # Empty query lists all candidates.
+  show_scrim: { type: boolean, required: false, default: false, description: Dim the host while suggestions are open. }  # Optional on desktop.
+  show_leading_icon: { type: boolean, required: false, default: true, description: Show the magnifier. }  # Decorative glyph.
+  trailing_icon: { type: string, required: false, default: "", description: Optional trailing action icon asset. }  # Clear remains independent.
+  trailing_label: { type: string, required: false, default: Search options, description: Accessible name for the trailing action. }  # Explain the command.
+  empty_text: { type: string, required: false, default: No results, description: Message for an empty result list. }  # Noninteractive.
+slots: {}  # Build the list from suggestions.
+state:  # Only transient presentation belongs to Search.
+  focused: { type: boolean, default: false, description: The editor holds focus. }  # Independent of dismissal.
+  expanded: { type: boolean, default: false, description: Display the result list. }  # Escape or outside focus dismisses.
+events:  # A suggestion submits its full phrase.
+  query_changed:  # Accepted text is supplied by the host.
+    description: Request a query edit or a clear.  # One per edit.
+    payload:  # Full text.
+      query: { type: string, required: true, description: Proposed query. }  # Empty clears.
+  submitted:  # Navigate or perform a search.
+    description: Submit the typed query or the chosen phrase.  # The host decides the destination.
+    payload:  # One string for either route.
+      query: { type: string, required: true, description: Submitted search text. }  # Never submit empty text.
+  trailing_activated:  # Optional command.
+    description: Invoke the trailing action.  # The example changes scope.
+    payload: {}  # No implicit text mutation.
+
+structure:  # Keep the results above the page content.
+  id: search  # Anchor row.
+  kind: container  # Allow the host to constrain the width.
+  layout: { mode: row, width: 360, height: 56, align: center, gap: 8 }  # Local search bar.
+  children:  # Separate the global action from the field in app_bar.
+    - id: scrim  # Anchor to the viewport behind the search surfaces.
+      kind: container  # The host covers the window.
+      visible: { ref: properties.show_scrim }  # Off by default.
+      enabled: &expanded { ref: state.expanded }  # Intercept dismissal only while open.
+      layout: { position: absolute, width: fill, height: fill }  # Fill the overlay layer.
+      style: { background_color: "#000000", opacity: { op: if, args: [*expanded, 0.32, 0] } }  # Material scrim.
+      accessibility: { role: none, hidden: true }  # Escape is equivalent.
+    - id: field  # Pill-shaped editing surface.
+      kind: container  # Expand into remaining space.
+      layout: { mode: row, height: 56, grow: 1, min_width: 0, align: center, gap: 8, padding: { top: 4, right: 4, bottom: 4, left: 16 } }  # Preserve icon targets.
+      style:  # Keep the border footprint stable.
+        background_color: { ref: tokens.surface }  # Full shape.
+        corner_radius: 28  # Pill.
+        border_width: 2  # Inset.
+        border_color: { op: if, args: [{ ref: state.focused }, { ref: tokens.primary }, "#00000000"] }  # Focus ring.
+      children:  # Native cursor and composition.
+        - id: leading  # Search affordance.
+          kind: icon  # Use a shared asset.
+          visible: { ref: properties.show_leading_icon }  # Optional.
+          asset: "@/icons/search.svg"  # Magnifier.
+          layout: { width: 24, height: 24 }  # Standard icon.
+          style: { foreground_color: { ref: tokens.ink } }  # On surface.
+          accessibility: { role: none, hidden: true }  # Described by the editor.
+        - id: editor  # Search input.
+          kind: input  # Single line.
+          input: { type: search, value: { ref: properties.query }, placeholder: { ref: properties.placeholder }, read_only: false }  # Reconcile accepted changes.
+          layout: { grow: 1, width: 0, height: 48, min_width: 0, padding: { top: 0, right: 8, bottom: 0, left: 8 } }  # Flex with available space.
+          style:  # Body large.
+            background_color: { ref: tokens.surface }  # Blend into the pill.
+            typography: { font_family: Inter, font_size: 16, line_height: 24, color: { ref: tokens.ink } }  # Query text.
+          accessibility: { role: textbox, name: { ref: properties.placeholder }, focusable: true }  # Expose the list relationship in native adapters.
+        - id: clear  # Clear current text.
+          kind: icon  # Standalone command.
+          enabled: &has_query { op: ne, args: [{ ref: properties.query }, ""] }  # Hide when empty.
+          asset: "@/icons/close.svg"  # Clear glyph.
+          layout: { width: 48, height: 48 }  # Center a 24px icon.
+          style: { foreground_color: { ref: tokens.muted }, cursor: pointer, opacity: { op: if, args: [*has_query, 1, 0] } }  # Fade independently.
+          accessibility: { role: button, name: Clear search, focusable: *has_query }  # Keep editing after activation.
+    - id: trailing  # Optional action.
+      kind: icon  # Shared or local asset.
+      visible: &has_action { op: ne, args: [{ ref: properties.trailing_icon }, ""] }  # No empty target.
+      asset: { ref: properties.trailing_icon }  # Supplied by the host.
+      layout: { width: 48, height: 48 }  # Accessible hit area.
+      style: { foreground_color: { ref: tokens.muted }, cursor: pointer }  # Secondary command.
+      accessibility: { role: button, name: { ref: properties.trailing_label }, focusable: *has_action }  # Name the command.
+    - id: popup  # Clip the slide below the field.
+      kind: container  # Keep the surface mounted through dismissal.
+      enabled: *expanded  # Suppress input immediately on exit.
+      layout: { position: absolute, offset_y: 56, width: fill, mode: column, overflow: clip, z_index: 2, padding: { top: 4, right: 0, bottom: 0, left: 0 } }  # Gap below the pill.
+      children:  # The adapter repeats the filtered phrases.
+        - id: results  # Keyboard focus stays in the editor.
+          kind: container  # Show empty_text for no matches.
+          layout: { width: fill, max_height: 256, mode: column, padding: { top: 8, right: 0, bottom: 8, left: 0 }, overflow: scroll }  # Overlay the trackless Scrollbar only beyond five rows. Preserve editor focus.
+          style:  # Docked list.
+            background_color: { ref: tokens.surface }  # Theme fill.
+            corner_radius: 16  # Rounded corners.
+            shadow: { color: "#00000033", offset_x: 0, offset_y: 2, blur_radius: 6 }  # Elevation.
+            translate_y_fraction: { op: if, args: [*expanded, 0, -0.5] }  # Relative to actual list height.
+            opacity: { op: if, args: [*expanded, 1, 0] }  # Fade separately.
+          accessibility: { role: list, name: Search suggestions }  # Inert while closing.
+variants:  # Scope-specific sizing.
+  - name: inline_action  # Local command inside the field.
+    description: Reserve the end of the pill for the trailing button.  # Keep clear and action separate.
+    priority: 5  # Only applies to local search.
+    when: { op: and, args: [*has_action, { op: eq, args: [{ ref: properties.variant }, bar] }] }  # Optional action.
+    overrides:  # Include a gap after the clear button.
+      - { target: field, layout: { padding: { top: 4, right: 60, bottom: 4, left: 16 } } }  # Reserve space.
+      - { target: trailing, layout: { position: absolute, anchor_x: end, offset_x: 4, offset_y: 4 } }  # Inset.
+  - name: app_bar  # Global entry.
+    description: Fill the app header and separate the trailing command.  # Global navigation.
+    priority: 10  # Single override.
+    when: { op: eq, args: [{ ref: properties.variant }, app_bar] }  # Global mode.
+    overrides:  # Retain the field height.
+      - { target: search, layout: { width: fill } }  # Span the header.
+behavior:  # Editing and navigation are separate.
+  state_management: controlled  # Keep the query parent-owned.
+  interactions:  # The host adapter normalizes focus across the composite.
+    - name: reveal  # Focus or reactivate the editor.
+      description: Display matching suggestions.  # Include all when empty.
+      trigger: { type: focus_in, target: editor }  # Start editing.
+      actions:  # Open and show focus.
+        - &show { type: set_state, state: expanded, value: true }  # Reveal results.
+        - { type: set_state, state: focused, value: true }  # Animate the ring.
+    - name: blur  # The composite handles outside dismissal.
+      description: Release the field focus ring.  # Keep sibling controls available.
+      trigger: { type: focus_out, target: editor }  # Native blur.
+      actions: [{ type: set_state, state: focused, value: false }]  # Fade the ring.
+    - name: edit  # Handle text changes.
+      description: Request the full edited query.  # Reopen after Escape.
+      trigger: { type: value_changed, target: editor }  # Native input.
+      actions:  # Preserve typed text.
+        - *show  # Reveal the list.
+        - { type: emit_event, event: query_changed, payload: { query: { ref: event.value } } }  # Host may reject.
+    - name: reset  # Keep the editor active.
+      description: Request an empty query.  # Restore suggestions.
+      trigger: { type: activate, target: clear }  # Pointer or keyboard.
+      when: *has_query  # Avoid duplicate changes.
+      actions:  # Remain open.
+        - *show  # Show the initial list.
+        - { type: emit_event, event: query_changed, payload: { query: "" } }  # Clear.
+    - name: submit  # Use Enter or select a row.
+      description: Submit the current or selected phrase.  # Adapter supplies a nonempty string.
+      trigger: { type: value_changed, target: results }  # One submission per activation.
+      when: { op: ne, args: [{ ref: event.value }, ""] }  # Ignore empty submissions.
+      actions:  # Collapse without mutating the input.
+        - &hide { type: set_state, state: expanded, value: false }  # Close.
+        - { type: emit_event, event: submitted, payload: { query: { ref: event.value } } }  # Route the query.
+    - name: dismiss  # Escape or focus leaves the search.
+      description: Hide suggestions and retain the query.  # No submission.
+      trigger: { type: cancel, target: search }  # Normalized cancellation.
+      actions: [*hide]  # Close.
+    - name: dismiss_scrim  # Close without submitting.
+      description: Dismiss when the backdrop is pressed.  # Retain the query.
+      trigger: { type: activate, target: scrim }  # Outside the field.
+      actions: [*hide]  # Hide immediately for input.
+    - name: command  # Optional icon.
+      description: Invoke the host action.  # No implied route.
+      trigger: { type: activate, target: trailing }  # Pointer or keyboard.
+      when: *has_action  # Ignore if absent.
+      actions: [*hide, { type: emit_event, event: trailing_activated, payload: {} }]  # Notify once.
+animations:  # Animate expansion, never each keystroke.
+  - { target: results, properties: [style.translate_y_fraction], when: *expanded, duration_ms: 400, easing: expressive_spatial, respect_reduced_motion: true }  # Default Spatial.
+  - { target: results, properties: [style.translate_y_fraction], when: &closed { op: not, args: [*expanded] }, duration_ms: 320, easing: expressive_fast_spatial, respect_reduced_motion: true }  # Fast Spatial.
+  - { target: results, properties: [style.opacity], when: *expanded, duration_ms: 100, delay_ms: 50, easing: standard_accelerate, respect_reduced_motion: true }  # Stagger content.
+  - { target: results, properties: [style.opacity], when: *closed, duration_ms: 100, easing: standard_decelerate, respect_reduced_motion: true }  # No exit delay.
+  - { target: scrim, properties: [style.opacity], when: *expanded, duration_ms: 400, easing: expressive_spatial, respect_reduced_motion: true }  # Match the slide.
+  - { target: scrim, properties: [style.opacity], when: *closed, duration_ms: 320, easing: expressive_fast_spatial, respect_reduced_motion: true }  # Reverse with the list.
+  - { target: clear, properties: [style.opacity], duration_ms: 100, easing: ease_out, respect_reduced_motion: true }  # Independent of expansion.
+  - { target: field, properties: [style.border_color], duration_ms: 160, easing: expressive_fast_effects, respect_reduced_motion: true }  # Reuse on action and row state layers.
+responsive: []  # Constrain the field to its host.
+accessibility: { role: group, name: { ref: properties.placeholder }, focusable: false }  # Focus the editor.
+acceptance:  # Portable checks.
+  behavior:  # Controlled requests.
+    - name: edit  # Typing.
+      description: Propose a partial query without committing.  # Caller owns text.
+      given: { properties.query: "" }  # Initially empty.
+      when: [{ trigger: { type: value_changed, target: editor }, data: { value: vol } }]  # Type a prefix.
+      expect:  # Check request and expansion.
+        - { type: event, event: query_changed, count: 1, payload: { query: vol } }  # One proposal.
+        - { type: value, ref: properties.query, equals: "" }  # No mutation.
+        - { type: value, ref: state.expanded, equals: true }  # List open.
+    - name: choose  # Use a suggested phrase.
+      description: Submit the selected text and close.  # Host decides the route.
+      given: { state.expanded: true }  # Open list.
+      when: [{ trigger: { type: value_changed, target: results }, data: { value: Volume } }]  # Select.
+      expect:  # Check payload.
+        - { type: event, event: submitted, count: 1, payload: { query: Volume } }  # Full phrase.
+        - { type: value, ref: state.expanded, equals: false }  # Closed list.
+  visual:  # Stable geometry.
+    - name: global  # Full width.
+      description: Span the host width with a pill-shaped field.  # App bar.
+      viewport: { width: 632, height: 480 }  # Desktop.
+      given: { properties.variant: app_bar }  # Global search.
+      expect:  # Check dimensions.
+        - { target: search, path: layout.width, equals: fill }  # Header width.
+        - { target: field, path: style.corner_radius, equals: 28 }  # Full shape.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rounding.

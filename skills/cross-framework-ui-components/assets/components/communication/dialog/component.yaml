@@ -1,0 +1,163 @@
+# Mount above the host, contain focus and return it to the opener on close.
+schema_version: "1.3.0"  # Forward the shared action components' events.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Use the library's semantic colors.
+theme: "@/styles/themes/light.yaml"  # Follow the host theme when available.
+component:  # Registry entry for a modal task.
+  name: Dialog  # Public component reference.
+  description: A basic or full-screen modal for a single decision or task.  # Discovery summary.
+  version: "1.0.0"  # Initial public contract.
+  category: communication  # Prompt the user for a response.
+  tags: [dialog, modal, confirmation, basic, full_screen]  # Match common requests.
+
+tokens:  # Shared Material color roles.
+  primary: { type: color, value: $color_primary, description: Action color. }  # Inherited by text buttons.
+  on_primary: { type: color, value: $color_on_primary, description: Trigger label. }  # Contrast against primary.
+  panel: { type: color, value: $color_surface_container_high, description: Elevated background. }  # Basic surface.
+  surface: { type: color, value: $color_surface, description: Window background. }  # Full-screen surface.
+  heading: { type: color, value: $color_on_surface, description: Headline. }  # High emphasis.
+  supporting: { type: color, value: $color_on_surface_variant, description: Explanatory text. }  # Secondary emphasis.
+
+properties:  # The host owns visibility and uncommitted input.
+  open: { type: boolean, required: false, default: false, description: Present above the current window. }  # Closed initially.
+  variant: { type: enum, enum_values: [basic, full_screen], required: false, default: basic, description: Choose a compact decision or a full-screen task. }  # One task per dialog.
+  title: { type: string, required: false, default: "Reset settings?", description: A short question or task name. }  # Also the accessible name.
+  text: { type: string, required: false, default: "All settings will return to their defaults. You’ll lose any unsaved changes.", description: Explain the consequences or provide guidance. }  # May be empty.
+  dismiss_label: { type: string, required: false, default: Cancel, description: Caption or accessible name for leaving without committing. }  # Safe initial focus.
+  confirm_label: { type: string, required: false, default: Reset, description: Name the action explicitly. }  # Use a verb.
+  confirm_disabled: { type: boolean, required: false, default: false, description: Block confirmation until the task is valid. }  # Keep cancellation available.
+slots:  # Allow a form or supporting information.
+  content: { description: Controls for the current task only., min_children: 0, max_children: null }  # Optional scrollable content.
+state: {}  # Keep drafts in the host.
+events:  # Exactly one request per action.
+  confirmed: { description: Ask the host to commit this task and close., payload: {} }  # Explicit confirmation only.
+  dismissed: { description: Ask the host to discard any draft and close., payload: {} }  # Never implies confirmation.
+
+structure:  # Cover the containing window.
+  id: modal  # Keyboard event boundary.
+  kind: container  # Separate the scrim and foreground hit targets.
+  visible: &open { ref: properties.open }  # Remove closed dialogs from layout.
+  enabled: *open  # Suppress input while closed.
+  layout: { mode: column, width: fill, height: fill, align: center, justify: center }  # Center the basic dialog.
+  accessibility: { role: dialog, name: { ref: properties.title }, description: { ref: properties.text } }  # Announce this task.
+  children:  # Paint back to front.
+    - id: scrim  # Only a direct click outside can dismiss.
+      kind: container  # Prevent interaction with underlying controls.
+      layout: { position: absolute, width: fill, height: fill }  # Cover the window.
+      style: { background_color: "#00000052" }  # Dim by 32 percent.
+      accessibility: { role: none, hidden: true }  # Keyboard users have Escape.
+    - id: surface  # Foreground panel.
+      kind: container  # Keep actions outside the scrolling content.
+      layout: { mode: column, width: fill, height: fill, shrink: 1, min_height: 0 }  # Full-screen geometry.
+      style: { background_color: { ref: tokens.surface }, corner_radius: 0 }  # Edge to edge.
+      children:  # Present a single task.
+        - id: header  # Fixed heading and optional full-screen actions.
+          kind: container  # Horizontal top bar.
+          layout: { mode: row, width: fill, align: center, gap: 8 }  # Align controls with title.
+          children:  # Reading order starts with the close action when available.
+            - id: close  # Full-screen dismissal.
+              kind: component  # Reuse icon sizing and input handling.
+              component: IconButton  # Standard close affordance.
+              component_properties: { label: { ref: properties.dismiss_label }, color: standard, icon: "@/icons/close.svg" }  # Use the library asset.
+              component_events: &cancel { activated: { event: dismissed, payload: {} } }  # Discard the draft.
+            - id: headline  # Visible task name.
+              kind: text  # Wrap long titles.
+              text: { ref: properties.title }  # Match the accessible name.
+              layout: { grow: 1, shrink: 1, min_width: 0 }  # Leave room for actions.
+              style: { typography: { font_family: Inter, font_size: 24, line_height: 32, font_weight: 400, color: { ref: tokens.heading }, wrap: true } }  # Headline small.
+            - id: apply  # Full-screen completion.
+              kind: component  # Reuse button behavior.
+              component: Button  # Trailing text action.
+              component_properties: &commit { label: { ref: properties.confirm_label }, color: text, disabled: { ref: properties.confirm_disabled } }  # Reflect validity.
+              component_events: &confirm { activated: { event: confirmed, payload: {} } }  # Request a commit.
+        - id: body  # Scroll long explanations or forms.
+          kind: container  # Stack supporting information above controls.
+          layout: { mode: column, width: fill, gap: 24, shrink: 1, min_height: 0, overflow: scroll }  # Preserve access to actions.
+          children:  # Information stays relevant to the task.
+            - id: message  # Optional supporting text.
+              kind: text  # Inform before acting.
+              visible: { op: ne, args: [{ ref: properties.text }, ""] }  # Omit empty messages.
+              text: { ref: properties.text }  # Localized explanation.
+              style: { typography: { font_family: Inter, font_size: 14, line_height: 20, font_weight: 400, color: { ref: tokens.supporting }, wrap: true } }  # Body medium.
+            - id: form  # Host-provided task content.
+              kind: slot  # Allow arbitrary controls.
+              slot: content  # Use the public insertion point.
+              layout: { mode: column, width: fill, gap: 16 }  # Separate related fields.
+        - id: actions  # Basic dialog footer.
+          kind: container  # Align actions to the trailing edge.
+          layout: { mode: row, width: fill, justify: end, gap: 8, wrap: true, margin: { top: 24, right: 0, bottom: 0, left: 0 } }  # Wrap long labels.
+          children:  # Place the safe option first.
+            - id: cancel  # Initial focus for high-risk actions.
+              kind: component  # Shared keyboard handling.
+              component: Button  # Text action.
+              component_properties: { label: { ref: properties.dismiss_label }, color: text }  # Explicit cancel caption.
+              component_events: *cancel  # Leave without changes.
+            - id: confirm  # Explicit consent.
+              kind: component  # Shared disabled handling.
+              component: Button  # Text action.
+              component_properties: *commit  # Same validity rule for both variants.
+              component_events: *confirm  # Ask the host to accept.
+
+variants:  # Select exactly one arrangement.
+  - name: basic  # Short decision.
+    description: Center a rounded panel over a dimmed window.  # Keep context visible.
+    priority: 1  # Exclusive variant.
+    when: &basic { op: eq, args: [{ ref: properties.variant }, basic] }  # Default.
+    overrides:  # Footer actions only.
+      - { target: modal, layout: { padding: 24 } }  # Outside clearance.
+      - target: surface  # Limit line length.
+        layout: { height: auto, max_width: 420, padding: 24 }  # Fit content.
+        style: { background_color: { ref: tokens.panel }, corner_radius: 28, shadow: { color: "#00000033", offset_x: 0, offset_y: 4, blur_radius: 8 } }  # Raised panel.
+      - { target: close, visible: false }  # Use Cancel.
+      - { target: apply, visible: false }  # Use the footer.
+      - { target: message, layout: { margin: { top: 16, right: 0, bottom: 0, left: 0 } } }  # Title spacing.
+  - name: full_screen  # Extended task.
+    description: Fill the host and keep both actions in a top bar.  # Preserve space for editing.
+    priority: 1  # Exclusive variant.
+    when: { op: eq, args: [{ ref: properties.variant }, full_screen] }  # Explicit opt-in.
+    overrides:  # Full-screen geometry.
+      - { target: scrim, visible: false }  # No outside region.
+      - { target: header, layout: { min_height: 64, padding: 8 } }  # Keep actions reachable.
+      - { target: headline, style: { typography: { font_size: 22, line_height: 28 } } }  # Title large.
+      - { target: body, layout: { align_self: center, max_width: 608, padding: 24, grow: 1 } }  # Center the form.
+      - { target: actions, visible: false }  # Avoid duplicate controls.
+behavior:  # Host closes after receiving a request.
+  state_management: controlled  # Opening does not commit a task.
+  interactions:  # Buttons route their own activation events.
+    - name: escape  # Keyboard cancellation.
+      description: Dismiss from any focused child without confirming.  # Bubble to the modal boundary.
+      trigger: { type: key_down, target: modal, key: escape }  # Escape only.
+      when: *open  # Ignore while closed.
+      actions: &dismiss [{ type: emit_event, event: dismissed, payload: {} }]  # Discard once.
+    - name: outside  # Pointer cancellation.
+      description: Dismiss a basic dialog from its scrim.  # Ignore clicks inside.
+      trigger: { type: activate, target: scrim }  # Direct activation.
+      when: { op: and, args: [*open, *basic] }  # No scrim in full-screen mode.
+      actions: *dismiss  # Leave without committing.
+animations: []  # Immediate modal boundary.
+responsive: []  # The host chooses the task presentation.
+accessibility: { focusable: false, hidden: { op: not, args: [*open] } }  # Focus Cancel or Close and contain Tab until dismissal.
+acceptance:  # Portable contract checks.
+  behavior:  # Distinguish dismissal from confirmation.
+    - name: cancel_task  # Protect uncommitted changes.
+      description: Escape requests dismissal only.  # No implicit consent.
+      given: { properties.open: true }  # Presented modal.
+      when: [{ trigger: { type: key_down, target: modal, key: escape } }]  # Keyboard.
+      expect: [{ type: event, event: dismissed, count: 1 }, { type: event, event: confirmed, count: 0 }]  # Mutually exclusive.
+    - name: no_outside  # No background dismissal when full screen.
+      description: Ignore a scrim activation during editing.  # Guard against hidden targets.
+      given: { properties.open: true, properties.variant: full_screen }  # Extended task.
+      when: [{ trigger: { type: activate, target: scrim } }]  # Simulated outside press.
+      expect: [{ type: event, event: dismissed, count: 0 }]  # Continue editing.
+  visual:  # Compare both presentations.
+    - name: prompt  # Short decision.
+      description: Show footer actions on a rounded panel.  # Default treatment.
+      viewport: { width: 480, height: 640 }  # Compact host.
+      given: { properties.open: true }  # Use the default variant.
+      expect: [{ target: surface, path: style.corner_radius, equals: 28 }, { target: close, path: visible, equals: false }]  # Rounded with Cancel.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Permit rounding.
+    - name: editor  # Longer task.
+      description: Show a top bar without a footer.  # Full-screen treatment.
+      viewport: { width: 360, height: 640 }  # Small display.
+      given: { properties.open: true, properties.variant: full_screen }  # Extended presentation.
+      expect: [{ target: header, path: layout.min_height, equals: 64 }, { target: actions, path: visible, equals: false }]  # Fixed actions.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Permit rounding.

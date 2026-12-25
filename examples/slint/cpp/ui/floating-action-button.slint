@@ -1,0 +1,99 @@
+import { Theme } from "theme.slint";
+import { ActivationArea } from "activation-area.slint";
+import { PressFeedback } from "press-feedback.slint";
+import { Tooltip } from "tooltip.slint";
+
+export enum FloatingActionButtonVariant { fab, medium, large }
+
+// Anchor outside the scrolling content. Keep the hit target stable as the paint scales.
+export component FloatingActionButton inherits Rectangle {
+    in property <FloatingActionButtonVariant> variant: fab;
+    in property <string> label: "Edit";
+    in property <image> icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/edit.svg");
+    in property <bool> shown: true;
+    callback activated();
+
+    private property <bool> medium: variant == FloatingActionButtonVariant.medium;
+    private property <bool> large: variant == FloatingActionButtonVariant.large;
+    private property <length> radius: large ? 28px : medium ? 20px : 16px;
+    private property <length> glyph-size: large ? 36px : medium ? 28px : 24px;
+    private property <bool> pressing: input.pressed || input.keyboard-pressed;
+    private property <bool> raised: input.hovered && !pressing && !input.keyboard-focus;
+    private property <float> spatial: shown ? 1 : 0;
+    private property <float> fade: shown ? 1 : 0;
+    private property <float> zoom: 0.2 + 0.8 * spatial;
+    // Spring period = 2π / sqrt(stiffness). Bounce = 1 - damping ratio.
+    animate spatial { duration: 222ms; easing: spring(0.4); }
+    animate fade { duration: 102ms; easing: spring(0); }
+
+    width: large ? 96px : medium ? 80px : 56px;
+    height: self.width;
+    visible: shown || fade > 0;
+    forward-focus: input;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-enabled: shown;
+    accessible-action-default => { if root.shown { root.activated(); } }
+
+    surface := Rectangle {
+        width: root.width * root.zoom;
+        height: self.width;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        opacity: clamp(root.fade, 0, 1);
+        background: Theme.primary;
+        border-radius: root.radius * root.zoom;
+        drop-shadow-color: #00000033;
+        drop-shadow-blur: root.raised ? 10px : 8px;
+        drop-shadow-offset-y: root.raised ? 6px : 4px;
+        animate drop-shadow-blur, drop-shadow-offset-y { duration: 102ms; easing: spring(0); }
+        if input.keyboard-focus: Rectangle {
+            x: -5px;
+            y: -5px;
+            width: parent.width + 10px;
+            height: self.width;
+            border-radius: parent.border-radius + 5px;
+            border-color: Theme.secondary;
+            border-width: 3px;
+        }
+        feedback := PressFeedback {
+            ink: Theme.on-primary;
+            hovered: input.hovered;
+            pressed: root.pressing || input.keyboard-focus;
+            pressed-opacity: 0.1;
+            disabled: !root.shown;
+            border-radius: parent.border-radius;
+        }
+        Image {
+            width: root.glyph-size * root.zoom;
+            height: self.width;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            source: root.icon;
+            colorize: Theme.on-primary;
+            accessible-role: none;
+        }
+    }
+
+    input := ActivationArea {
+        enabled: root.shown;
+        changed hovered => { if !self.hovered { root.hint = false; } }
+        press-started(px, py) => {
+            feedback.ripple(clamp(px - surface.x, 0px, surface.width), clamp(py - surface.y, 0px, surface.height));
+        }
+        activated => { root.activated(); }
+    }
+    private property <bool> hint;
+    changed shown => { root.hint = false; }
+    Timer {
+        interval: 500ms;
+        running: root.shown && input.hovered && !root.hint && !root.pressing;
+        triggered => { root.hint = true; }
+    }
+    Tooltip {
+        open: root.shown && !root.pressing && ((root.hint && input.hovered) || input.keyboard-focus);
+        text: root.label;
+        x: min(0px, parent.width - self.width);
+        y: -self.height - 8px;
+    }
+}

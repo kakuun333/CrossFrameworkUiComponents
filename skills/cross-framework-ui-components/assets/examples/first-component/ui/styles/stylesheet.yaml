@@ -1,0 +1,15 @@
+version: "1.0"
+styles:
+  preference_label:
+    extends: body
+    text_color: $color_on_surface
+    font_size: 16
+  panel_title:
+    extends: preference_label
+    font_size: 20
+    style:
+      typography: { font_weight: 600, line_height: 28 }
+  preference_panel:
+    extends: card
+    padding: $spacing_medium
+    corner_radius: 20

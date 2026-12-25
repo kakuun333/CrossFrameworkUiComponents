@@ -1,0 +1,112 @@
+import { Theme } from "theme.slint";
+import { ActivationArea } from "activation-area.slint";
+
+export component Checkbox inherits Rectangle {
+    in property <bool> checked;
+    in property <bool> indeterminate;
+    in property <bool> disabled;
+    in property <bool> error;
+    in property <string> accessible-name: "Checkbox";
+    callback checked-changed(bool);
+
+    private property <bool> selected: root.checked || root.indeterminate;
+    private property <bool> active: input.keyboard-focus || input.pressed;
+    private property <color> ink: root.disabled ? Theme.on-surface : root.error ? Theme.error :
+        root.selected ? Theme.primary : Theme.on-surface;
+
+    width: 48px;
+    height: 48px;
+    opacity: root.disabled ? 0.38 : 1;
+    forward-focus: input;
+    accessible-role: checkbox;
+    accessible-label: root.accessible-name;
+    accessible-enabled: !root.disabled;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-value: root.indeterminate ? "mixed" : root.checked ? "true" : "false";
+    accessible-description: root.indeterminate ? "Partially selected" : "";
+    accessible-action-default => { root.request-change(); }
+
+    public function activate-from-label() {
+        input.focus-from-pointer();
+        root.request-change();
+    }
+
+    public function request-change() {
+        if !root.disabled {
+            root.checked-changed(root.indeterminate || !root.checked);
+        }
+    }
+
+    Rectangle {
+        x: 4px;
+        y: 4px;
+        width: 40px;
+        height: 40px;
+        border-radius: 20px;
+        background: root.ink;
+        opacity: root.disabled ? 0 : root.active ? 0.12 : input.hovered ? 0.08 : 0;
+        animate opacity { duration: 100ms; easing: ease-out; enabled: !root.disabled; }
+    }
+    Rectangle {
+        x: 15px;
+        y: 15px;
+        width: 18px;
+        height: 18px;
+        border-radius: 2px;
+        border-width: root.selected ? 0px : 2px;
+        border-color: root.disabled || root.error || root.active || input.hovered ? root.ink : Theme.on-surface-variant;
+    }
+    fill := Rectangle {
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        width: 18px;
+        height: 18px;
+        border-radius: 2px;
+        background: root.disabled ? Theme.on-surface : root.error ? Theme.error : Theme.primary;
+        opacity: root.selected ? 1 : 0;
+        private property <float> zoom: root.selected ? 1 : 0.6;
+        transform-scale: self.zoom;
+        animate opacity { duration: 50ms; easing: linear; enabled: !root.disabled; }
+        animate zoom {
+            enabled: !root.disabled;
+            duration: root.selected ? 350ms : 150ms;
+            easing: root.selected ? cubic-bezier(0.05, 0.7, 0.1, 1) : cubic-bezier(0.3, 0, 0.8, 0.15);
+        }
+        mark := Path {
+            width: 18px;
+            height: 18px;
+            // Slint fits paths inside a half-stroke inset. Keep one path unit per pixel.
+            viewbox-x: 1;
+            viewbox-y: 1;
+            viewbox-width: 16;
+            viewbox-height: 16;
+            stroke: root.error && !root.disabled ? Theme.on-error : Theme.on-primary;
+            stroke-width: 2px;
+            // The long stroke extends from the elbow. Flatten both segments for mixed.
+            private property <float> tick: root.checked && !root.indeterminate ? 1 : 0;
+            private property <float> dash: root.indeterminate ? 1 : 0;
+            animate tick {
+                enabled: !root.disabled;
+                duration: root.selected ? 350ms : 0ms;
+                delay: root.selected ? 0ms : 50ms;
+                easing: cubic-bezier(0.05, 0.7, 0.1, 1);
+            }
+            animate dash {
+                enabled: !root.disabled;
+                duration: root.checked && !root.indeterminate ? 350ms : 0ms;
+                delay: root.selected ? 0ms : 50ms;
+                easing: cubic-bezier(0.05, 0.7, 0.1, 1);
+            }
+            // From unchecked the tick has zero length, so the dash enters fully formed.
+            private property <float> flat: min(1 - self.tick, self.dash);
+            MoveTo { x: 3 + mark.flat; y: 9; }
+            LineTo { x: 7; y: 13 - 4 * mark.flat; }
+            LineTo { x: 7 + 8 * mark.tick + 7 * mark.flat; y: 13 - 8 * mark.tick - 4 * mark.flat; }
+        }
+    }
+    input := ActivationArea {
+        enabled: !root.disabled;
+        activated => { root.request-change(); }
+    }
+}

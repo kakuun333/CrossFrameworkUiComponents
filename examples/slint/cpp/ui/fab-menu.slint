@@ -1,0 +1,260 @@
+import { Theme } from "theme.slint";
+import { PressFeedback } from "press-feedback.slint";
+
+export enum FabMenuSize { default, medium, large }
+export enum FabMenuColor { primary, secondary, tertiary }
+export struct FabMenuItem { id: string, label: string, icon: image }
+
+// Fill an overlay above the page. Only the FAB takes input while collapsed.
+export component FabMenu inherits FocusScope {
+    in property <[FabMenuItem]> items: [
+        { id: "demos", label: "Demos", icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/widgets.svg") },
+        { id: "save", label: "Save changes", icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/check.svg") },
+        { id: "edit", label: "Edit profile", icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/person.svg") },
+    ];
+    in property <FabMenuSize> size: default;
+    in property <FabMenuColor> color-option: primary;
+    in property <length> bottom-inset: 16px;
+    in property <string> accessible-name: "Quick actions";
+    in property <string> close-label: "Close quick actions";
+    in property <bool> expanded;
+    in property <bool> shown: true;
+    callback expanded-changed(bool);
+    callback item-activated(string);
+
+    private property <bool> large: size == FabMenuSize.large;
+    private property <bool> medium: size == FabMenuSize.medium;
+    private property <length> side: large ? 96px : medium ? 80px : 56px;
+    private property <length> radius: large ? 28px : medium ? 20px : 16px;
+    private property <length> glyph-size: large ? 36px : medium ? 28px : 24px;
+    private property <bool> secondary: color-option == FabMenuColor.secondary;
+    private property <bool> tertiary: color-option == FabMenuColor.tertiary;
+    private property <color> container: secondary ? Theme.secondary-container : tertiary ? Theme.tertiary-container : Theme.primary-container;
+    private property <color> ink: secondary ? Theme.on-secondary-container : tertiary ? Theme.on-tertiary-container : Theme.on-primary-container;
+    private property <color> tone: secondary ? Theme.secondary : tertiary ? Theme.tertiary : Theme.primary;
+    private property <color> on-tone: secondary ? Theme.on-secondary : tertiary ? Theme.on-tertiary : Theme.on-primary;
+    private property <float> progress: expanded ? 1 : 0;
+    animate progress { duration: 222ms; easing: spring(0.4); }
+    // Slow Effects animates the count. Each half-integer starts one pair of fast springs.
+    private property <float> count: expanded ? items.length : 0;
+    animate count { duration: 222ms; easing: spring(0); }
+    private property <int> current: -1;
+    private property <string> held;
+    private property <bool> pointer-mode;
+    private property <bool> valid: items.length >= 2 && items.length <= 6;
+    visible: valid && shown;
+    enabled: valid && shown;
+    focus-on-tab-navigation: false;
+    focus-on-click: false;
+    forward-focus: keys;
+
+    function reveal(index: int) {
+        root.current = index;
+        let top = index * 60px;
+        list.content-y = min(-top, max(list.content-y, list.height - top - 56px));
+    }
+    function dismiss() {
+        root.held = "";
+        root.current = -1;
+        keys.focus();
+        root.expanded-changed(false);
+    }
+    function invoke(index: int) {
+        if root.expanded && index >= 0 && index < root.items.length {
+            let id = root.items[index].id;
+            root.dismiss();
+            root.item-activated(id);
+        }
+    }
+    function toggle() {
+        keys.focus();
+        if root.expanded { root.dismiss(); }
+        else {
+            root.reveal(root.items.length - 1);
+            root.expanded-changed(true);
+        }
+    }
+    changed expanded => {
+        root.held = "";
+        if !root.expanded { root.current = -1; }
+        else if root.current < 0 { root.reveal(root.items.length - 1); }
+    }
+    changed items => { if root.expanded && root.valid { root.reveal(root.items.length - 1); } }
+    key-pressed(event) => {
+        root.pointer-mode = false;
+        if event.text == Key.Escape && root.expanded { root.dismiss(); return accept; }
+        if event.text == Key.Tab {
+            if root.expanded { root.dismiss(); }
+            return reject;
+        }
+        if event.text == Key.Return || event.text == Key.Space {
+            if root.held == "" {
+                root.held = event.text;
+                if !root.expanded { trigger-feedback.ripple(fab.width / 2, fab.height / 2); }
+            }
+            return accept;
+        }
+        let last = root.items.length - 1;
+        if event.text == Key.Home || event.text == Key.DownArrow {
+            root.reveal(!root.expanded || event.text == Key.Home || current == last ? 0 : current + 1);
+        } else if event.text == Key.End || event.text == Key.UpArrow {
+            root.reveal(!root.expanded || event.text == Key.End || current <= 0 ? last : current - 1);
+        } else { return reject; }
+        root.held = "";
+        if !root.expanded { root.expanded-changed(true); }
+        return accept;
+    }
+    key-released(event) => {
+        if root.held != "" && event.text == root.held {
+            root.held = "";
+            if root.expanded { root.invoke(root.current); }
+            else { root.toggle(); }
+            return accept;
+        }
+        return reject;
+    }
+
+    TouchArea {
+        enabled: root.expanded;
+        clicked => { root.pointer-mode = true; root.dismiss(); }
+    }
+    list := Flickable {
+        width: min(360px, max(0px, root.width - 32px));
+        height: min(self.content-height, max(0px, fab.y - 24px));
+        x: root.width - 16px - self.width;
+        y: fab.y - 8px - self.height;
+        content-width: self.width;
+        content-height: root.items.length * 60px - 4px;
+        interactive: root.expanded && self.height < self.content-height;
+        accessible-role: AccessibleRole.list;
+        accessible-label: root.accessible-name;
+        accessible-enabled: root.expanded;
+
+        for item[index] in root.items: pill := Rectangle {
+            private property <bool> revealed: round(root.count) >= root.items.length - index;
+            private property <float> spatial: self.revealed ? 1 : 0;
+            private property <float> fade: self.revealed ? 1 : 0;
+            private property <bool> focused: root.expanded && keys.has-focus && !root.pointer-mode && root.current == index;
+            private property <length> natural: min(list.width, caption.preferred-width + 80px);
+            animate spatial { duration: 222ms; easing: spring(0.4); }
+            animate fade { duration: 102ms; easing: spring(0); }
+            width: max(0px, self.spatial * self.natural);
+            height: 56px;
+            x: list.width - self.width;
+            y: index * 60px;
+            border-radius: 28px;
+            clip: true;
+            background: root.container;
+            opacity: clamp(self.fade, 0, 1);
+            visible: root.expanded || self.fade > 0;
+            accessible-role: list-item;
+            accessible-enabled: root.expanded;
+            accessible-label: item.label;
+            accessible-action-default => { root.invoke(index); }
+            feedback := PressFeedback {
+                border-radius: 28px;
+                ink: root.ink;
+                hovered: hit.has-hover;
+                pressed: hit.pressed || pill.focused;
+                pressed-opacity: 0.1;
+                private property <bool> key-down: pill.focused && root.held != "";
+                changed key-down => { if self.key-down { self.ripple(self.width / 2, self.height / 2); } }
+            }
+            if pill.focused: Rectangle {
+                border-radius: 28px;
+                border-width: 2px;
+                border-color: root.ink;
+            }
+            Image {
+                source: item.icon;
+                x: caption.x - 32px;
+                y: 16px;
+                width: 24px;
+                height: 24px;
+                colorize: root.ink;
+                accessible-role: none;
+            }
+            caption := Text {
+                x: parent.width - self.width - 24px;
+                width: max(0px, pill.natural - 80px);
+                height: parent.height;
+                text: item.label;
+                overflow: elide;
+                vertical-alignment: center;
+                font-family: "Inter";
+                font-weight: 500;
+                font-size: 16px;
+                color: root.ink;
+                accessible-role: none;
+            }
+            hit := TouchArea {
+                enabled: root.expanded && pill.revealed;
+                mouse-cursor: pointer;
+                pointer-event(event) => {
+                    if event.kind == down && event.button == left {
+                        root.pointer-mode = true;
+                        feedback.ripple(self.mouse-x, self.mouse-y);
+                    }
+                }
+                clicked => { root.invoke(index); }
+            }
+        }
+    }
+    fab := Rectangle {
+        width: root.side + (56px - root.side) * root.progress;
+        height: self.width;
+        x: root.width - self.width - 16px;
+        y: root.height - root.side - root.bottom-inset;
+        border-radius: root.radius + (28px - root.radius) * root.progress;
+        background: root.expanded ? root.tone : root.container;
+        animate background { duration: 102ms; easing: spring(0); }
+        drop-shadow-color: #00000033;
+        drop-shadow-offset-y: 3px;
+        drop-shadow-blur: 8px;
+        private property <color> tint: root.expanded ? root.on-tone : root.ink;
+        animate tint { duration: 102ms; easing: spring(0); }
+        trigger-feedback := PressFeedback {
+            border-radius: fab.border-radius;
+            ink: fab.tint;
+            hovered: tap.has-hover;
+            pressed: tap.pressed || (!root.expanded && root.held != "");
+            pressed-opacity: 0.1;
+        }
+        if keys.has-focus && !root.pointer-mode && !root.expanded: Rectangle {
+            border-width: 2px;
+            border-radius: fab.border-radius;
+            border-color: fab.tint;
+        }
+        Image {
+            source: root.progress > 0.5 ? @image-url("../../../../skills/cross-framework-ui-components/assets/icons/close.svg")
+                : @image-url("../../../../skills/cross-framework-ui-components/assets/icons/add.svg");
+            width: root.glyph-size + (20px - root.glyph-size) * root.progress;
+            height: self.width;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            colorize: fab.tint;
+            accessible-role: none;
+        }
+        keys := FocusScope {
+            enabled: root.valid;
+            accessible-role: button;
+            accessible-label: root.expanded ? root.close-label : root.accessible-name;
+            accessible-expandable: true;
+            accessible-expanded: root.expanded;
+            accessible-value: root.expanded && root.current >= 0 && root.current < root.items.length ? root.items[root.current].label : "";
+            accessible-action-default => { root.toggle(); }
+            changed has-focus => { if !self.has-focus { root.held = ""; root.pointer-mode = false; } }
+        }
+        tap := TouchArea {
+            mouse-cursor: pointer;
+            pointer-event(event) => {
+                if event.kind == down && event.button == left {
+                    root.pointer-mode = true;
+                    keys.focus();
+                    trigger-feedback.ripple(self.mouse-x, self.mouse-y);
+                }
+            }
+            clicked => { root.toggle(); }
+        }
+    }
+}

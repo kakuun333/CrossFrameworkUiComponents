@@ -1,0 +1,26 @@
+import { Theme } from "theme.slint";
+
+// The host names the groups. This decorative line never takes focus or input.
+export component Divider inherits Rectangle {
+    in property <Orientation> orientation: horizontal;
+    in property <length> inset-start;
+    in property <length> inset-end;
+    in property <bool> rtl;
+    private property <bool> vertical: orientation == Orientation.vertical;
+    private property <length> start: max(0px, inset-start);
+    private property <length> end: max(0px, inset-end);
+
+    min-width: vertical ? 1px : 0px;
+    min-height: vertical ? 0px : 1px;
+    horizontal-stretch: vertical ? 0 : 1;
+    vertical-stretch: vertical ? 1 : 0;
+    accessible-role: none;
+    Rectangle {
+        x: root.vertical ? 0px : root.rtl ? root.end : root.start;
+        y: root.vertical ? root.start : 0px;
+        width: root.vertical ? 1px : max(0px, root.width - root.start - root.end);
+        height: root.vertical ? max(0px, root.height - root.start - root.end) : 1px;
+        background: Theme.outline-variant;
+        accessible-role: none;
+    }
+}

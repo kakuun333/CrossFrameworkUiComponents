@@ -1,0 +1,631 @@
+# Switch requests a new value and waits for the consumer to supply it.
+# Required version of the DSL itself, not the component's implementation version.
+schema_version: "1.3.0"
+stylesheets: ["@/styles/stylesheet.yaml"]  # Shared Material color roles.
+theme: "@/styles/themes/light.yaml"  # Default when the host has no preference.
+
+# Required identity and semantic purpose of the reusable component.
+component:
+  # PascalCase name used to identify the component independently of the framework.
+  name: Switch
+  # Describe what the component does, not how any framework implements it.
+  description: A controlled binary switch that requests a change to its checked value.
+  # Semantic version of this component contract (major.minor.patch).
+  version: "1.0.0"
+  # Optional category used to organize component specifications.
+  category: inputs
+  # Optional unique search and classification tags.
+  tags:
+    - switch  # Find this component by the accessible switch role.
+    - toggle  # Match requests for a binary toggle control.
+
+# Required map of reusable, component-local design values. Use {} if none are needed.
+# Token names are snake_case. Refer to a token with a binding such as { ref: tokens.track_width }.
+tokens:
+  # Each token is a named, typed literal; it cannot depend on runtime component state.
+  # Set the horizontal span of the track.
+  track_width:
+    # Supported token types: color, length, number, string, boolean, asset.
+    type: length
+    # A typed literal. Lengths are non-negative logical pixels.
+    value: 52
+    # Explain the token's purpose so it can be reused consistently.
+    description: Full width of the switch track.
+  # Set the track height.
+  track_height:
+    # Logical-pixel length.
+    type: length
+    # Exact logical height.
+    value: 32
+    # Explain which visual measurement this controls.
+    description: Full height of the switch track.
+  # Keep the thumb circular in both positions.
+  thumb_size:
+    # Logical-pixel length shared by both thumb dimensions.
+    type: length
+    # Exact logical width and height of the circular thumb.
+    value: 16
+    # Explain the relationship between the dimensions.
+    description: Diameter of the unselected thumb.
+  # Use a neutral surface for the unchecked state.
+  track_off:
+    # sRGB color: #RRGGBB or #RRGGBBAA (alpha is the final byte).
+    type: color
+    # Quote hexadecimal colors so YAML does not interpret the hash as a comment.
+    value: $color_surface_container_highest
+    # State in which this color is used.
+    description: Track background when unchecked.
+  # Use the primary action color when checked.
+  track_on:
+    # Typed sRGB color.
+    type: color
+    # Exact color, rather than a framework theme name.
+    value: $color_primary
+    # State in which this color is used.
+    description: Track background when checked.
+  thumb_on: { type: color, value: $color_on_primary, description: Selected thumb on the primary surface. }  # Contrast with the selected track.
+  # Use the outline color on the unselected surface.
+  thumb_color:
+    # Typed foreground color.
+    type: color
+    # Exact thumb fill color.
+    value: $color_outline
+    # Purpose of this token.
+    description: Unselected thumb and track outline.
+
+# Required map of public, read-only component inputs. Use {} for a parameterless component.
+# Supported property types: boolean, integer, number, string, enum, color, length, asset, array, object.
+# A default is a literal matching the type; required=true means callers must supply the input.
+# For type=enum, additionally define enum_values as a non-empty list of unique strings.
+properties:
+  # Read the value supplied by the consumer.
+  checked:
+    # The value's platform-neutral type.
+    type: boolean
+    # Whether the consumer must supply this input explicitly.
+    required: false
+    # Value used when omitted by the consumer.
+    default: false
+    # Define ownership and observable meaning of the property.
+    description: Whether the switch is checked; owned by the component consumer.
+  # Allow callers to temporarily block user activation.
+  disabled:
+    # The value's platform-neutral type.
+    type: boolean
+    # Whether the consumer must supply this input explicitly.
+    required: false
+    # Enabled by default.
+    default: false
+    # Disabled input prevents activation without preventing externally supplied values.
+    description: Whether activation of the switch is blocked.
+  # Let callers identify the setting controlled by this switch.
+  accessible_name:
+    # String input used for accessibility rather than visible text.
+    type: string
+    # Whether the consumer must provide the accessible name.
+    required: false
+    # Default name exposed to assistive technology.
+    default: Switch
+    # State why the input exists.
+    description: Accessible name announced for this switch.
+
+# Required map of named content insertion points; {} means the component has no slots.
+slots: {}
+
+# Required map of mutable internal state; {} means no internal state.
+# Private state may be modified by set_state actions. Never write public properties directly.
+state:
+  pressed: { type: boolean, default: false, description: Pointer held over the switch. }  # Temporary press feedback.
+  # Keep keyboard focus separate from the checked input.
+  focused:
+    # Internal state type. The same types as public properties are supported.
+    type: boolean
+    # Required literal initial value.
+    default: false
+    # Explain why the internal state is needed.
+    description: Whether the switch currently owns keyboard focus.
+
+# Required map of public events; {} means the component does not emit events.
+events:
+  # Publish a requested change without committing a value.
+  checked_changed:
+    # Define when the event is emitted and what it communicates.
+    description: Requests that the consumer adopt the next checked value.
+    # Typed event payload; use {} for an event with no data.
+    payload:
+      # Include the proposed value on every change request.
+      checked:
+        # Payload field type.
+        type: boolean
+        # A required field must be included whenever the event is emitted.
+        required: true
+        # Explain the value transmitted by this event field.
+        description: Requested next checked value, not an automatically committed value.
+
+# Required recursive tree of platform-neutral visual nodes.
+# Each node has a unique snake_case id. References to nodes use these stable ids.
+# Supported node kinds: container, text, image, icon, slot, input, component, separator.
+structure:
+  # Stable root node identifier used by interactions, animations, and test assertions.
+  id: track
+  # A container groups children and can paint a surface.
+  kind: container
+  # Geometry and the layout algorithm applied to direct children.
+  layout:
+    # overlay places children in the same available content area.
+    # Other modes: row, column, grid, absolute.
+    mode: overlay
+    # Exact width or height, "auto" for intrinsic size, "fill" for available space.
+    width:
+      # A reference is an object containing ref, not a framework-specific expression string.
+      ref: tokens.track_width
+    # Exact logical height, using a design token.
+    height:
+      # Token reference resolved before the framework adapter generates layout code.
+      ref: tokens.track_height
+    # Minimum allowed width; omit if no minimum is needed.
+    min_width: 52
+    # Minimum allowed height; omit if no minimum is needed.
+    min_height: 32
+    # Maximum allowed width; omit if no maximum is needed.
+    max_width: 52
+    # Maximum allowed height; omit if no maximum is needed.
+    max_height: 32
+    # Internal inset (uniform length or explicit top/right/bottom/left).
+    padding: 0
+    # External spacing around this node (uniform length or explicit four sides).
+    margin: 0
+    # Spacing between children when meaningful to the selected layout mode.
+    gap: 0
+    # Main-axis distribution: start, center, end, space_between, space_around, space_evenly.
+    justify: start
+    # Cross-axis alignment: start, center, end, stretch, baseline.
+    align: center
+    # Content clipping behavior: visible, clip, scroll.
+    overflow: visible
+  # Paint attributes are separate from geometry and interaction.
+  style:
+    # Keep the interactive root transparent. Only the surface paints the rounded edge.
+    background_color: "#00000000"
+    # Keep the track borderless during pointer and keyboard focus.
+    border_width: 0
+    # Overall opacity as a fraction from 0 (transparent) to 1 (opaque).
+    opacity: 1
+    # Semantic cursor hint: default, pointer, text, not_allowed.
+    cursor: pointer
+  # Whether this node is rendered at all.
+  visible: true
+  # Whether the node accepts input. This expression is independent of property ownership.
+  enabled:
+    # Pure logical operation. Other portable operations are documented in specification.md.
+    op: not
+    # Ordered operands; not takes exactly one boolean operand.
+    args:
+      - # Read the public property without modifying it.
+        ref: properties.disabled
+  # Ordered visual children; omit or use [] for a leaf.
+  children:
+    - id: surface  # Draw fill and outline together to avoid a light fringe around the curve.
+      kind: container  # The thumb is a sibling so the border never shifts its position.
+      layout: { width: { ref: tokens.track_width }, height: { ref: tokens.track_height } }  # Cover the full track.
+      style:  # Antialias the outer edge only once.
+        background_color: { ref: tokens.track_off }  # Neutral unchecked fill.
+        border_color: { ref: tokens.thumb_color }  # Match the unchecked handle.
+        border_width: 2  # Resting outline independent of focus.
+        corner_radius: 16  # Semicircular ends.
+      accessibility: { role: none, hidden: true }  # Decorative only.
+    - # Stable thumb identifier.
+      id: thumb
+      # A container can render the circular thumb without platform-specific primitives.
+      kind: container
+      # Define the thumb's size and placement relative to the track.
+      layout:
+        # Exact width in logical pixels.
+        width:
+          # Shared thumb diameter token.
+          ref: tokens.thumb_size
+        # Exact height in logical pixels.
+        height:
+          # The same token guarantees a circular aspect ratio.
+          ref: tokens.thumb_size
+        # Absolute placement removes the node from normal parent flow.
+        position: absolute
+        # Horizontal placement measured from the parent's start edge.
+        anchor_x: start
+        # Vertical placement measured from the parent's start edge.
+        anchor_y: start
+        # Unchecked thumb position, measured inward from the horizontal anchor.
+        offset_x: 8
+        # Vertical inset from the top edge of the track.
+        offset_y: 8
+        # Sibling stacking order; higher values render above lower values.
+        z_index: 1
+      # Visual fill and radius of the thumb.
+      style:
+        # Thumb paint color.
+        background_color:
+          # Resolve from local design tokens.
+          ref: tokens.thumb_color
+        # Keep a circle at every thumb size.
+        corner_radius: 14
+      # Decorative child; the root owns the interaction and semantics.
+      enabled: false
+      children:  # Anchor the icon to the moving handle, including during a press.
+        - id: check  # Selected-state indicator.
+          kind: icon  # Tint the shared monochrome asset.
+          asset: "@/icons/check.svg"  # Resolve from the skill's icon library.
+          visible: { ref: properties.checked }  # Never show a check when off.
+          layout: { position: absolute, anchor_x: center, anchor_y: center, width: 16, height: 16 }  # Center in the handle.
+          style: { foreground_color: { ref: tokens.track_on }, background_fit: contain }  # Primary ink on the selected thumb.
+          accessibility: { role: none, hidden: true }  # The switch already reports its state.
+      # Hide the thumb from assistive technology to avoid duplicate switch controls.
+      accessibility:
+        # No independent accessibility role.
+        role: none
+        # True prevents this decorative node from being announced.
+        hidden: true
+
+# Required conditional visual variants; use [] when no conditional overrides are needed.
+# Apply matching variants by ascending priority, after responsive overrides.
+variants:
+  - # Unique variant identifier.
+    name: checked
+    # Explain the visual changes associated with the condition.
+    description: Move the thumb toward the logical end and use the checked track color.
+    # Condition evaluated as a boolean; here it reads the public checked input.
+    when:
+      # Reference to the consumer-owned value.
+      ref: properties.checked
+    # Higher priorities are applied later; ties preserve declaration order.
+    priority: 10
+    # Partial node changes. Unspecified fields remain unchanged.
+    overrides:
+      - # Stable id of the node receiving the override.
+        target: surface
+        # Paint properties to replace or merge by key.
+        style:
+          border_width: 0  # Hide the outline when checked.
+          # Switch to the selected color.
+          background_color:
+            # Checked color token.
+            ref: tokens.track_on
+      - # Move the existing thumb node instead of replacing its structure.
+        target: thumb
+        # Partial layout override.
+        layout:
+          # 52 logical pixels minus the 24-pixel thumb and 4-pixel far-edge inset.
+          offset_x: 24
+          offset_y: 4  # Center the larger selected thumb.
+          width: 24  # Selected diameter.
+          height: 24  # Match the width.
+        style: { background_color: { ref: tokens.thumb_on } }  # Contrast with the primary track.
+  - name: pressed  # Expand around the current thumb center.
+    description: Enlarge the handle while the pointer is held.  # Keep the controlled value unchanged.
+    priority: 20  # Apply after selection.
+    when: { op: and, args: [{ ref: state.pressed }, { op: not, args: [{ ref: properties.disabled }] }] }  # Enabled press only.
+    overrides:  # Preserve the center at either end.
+      - target: thumb  # Resize the existing handle.
+        layout:  # Use the Material pressed diameter.
+          width: 28  # Pressed width.
+          height: 28  # Pressed height.
+          offset_x: { op: if, args: [{ ref: properties.checked }, 22, 2] }  # Center at x=36 or x=16.
+          offset_y: 2  # Center vertically.
+  - # Unique variant identifier.
+    name: disabled
+    # Explain disabled appearance without changing the controlled value.
+    description: Reduce opacity and remove the interactive cursor.
+    # Read the public disabled input.
+    when:
+      # Public input binding.
+      ref: properties.disabled
+    # Apply disabled appearance after other visual variants.
+    priority: 30
+    # Node-level visual changes.
+    overrides:
+      - # Node receiving the disabled styling.
+        target: track
+        # Only override these specified paint properties.
+        style:
+          # Partial transparency for disabled appearance.
+          opacity: 0.5
+          # Semantic hint where the framework supports pointer cursors.
+          cursor: not_allowed
+
+# Required behavioral contract. It describes normalized interactions, not native event APIs.
+behavior:
+  # controlled: the consumer owns the public value; internal transient state is still permitted.
+  # Other modes: uncontrolled (internal value), stateless (no persistent state), hybrid.
+  state_management: controlled
+  # Ordered list of named interactions; use [] for a non-interactive component.
+  interactions:
+    - name: press_pointer_down  # Enlarge the thumb on press.
+      description: Enlarge the thumb on press.  # Pointer feedback only.
+      trigger: { type: pointer_down, target: track }  # Listen on the interactive surface.
+      actions: [{ type: set_state, state: pressed, value: true }]  # Update temporary geometry.
+    - name: press_pointer_up  # Restore the thumb on release.
+      description: Restore the thumb on release.  # Pointer feedback only.
+      trigger: { type: pointer_up, target: track }  # Listen on the interactive surface.
+      actions: [{ type: set_state, state: pressed, value: false }]  # Update temporary geometry.
+    - name: press_pointer_leave  # Restore the thumb on exit.
+      description: Restore the thumb on exit.  # Pointer feedback only.
+      trigger: { type: pointer_leave, target: track }  # Listen on the interactive surface.
+      actions: [{ type: set_state, state: pressed, value: false }]  # Update temporary geometry.
+    - name: press_cancel  # Clear an interrupted press.
+      description: Clear an interrupted press.  # Pointer feedback only.
+      trigger: { type: cancel, target: track }  # Listen on the interactive surface.
+      actions: [{ type: set_state, state: pressed, value: false }]  # Update temporary geometry.
+    - # Unique interaction identifier.
+      name: request_checked_change
+      # Describe the intended observable behavior.
+      description: Request the opposite value once for each permitted activation.
+      # Normalized trigger rather than Slint, React, Roblox, or WinUI event syntax.
+      trigger:
+        # activate abstracts click, tap, and accessible keyboard activation.
+        # Other types: pointer_enter, pointer_leave, pointer_down, pointer_up,
+        # focus_in, focus_out, key_down, key_up, value_changed, scroll, cancel.
+        type: activate
+        # Stable id of the node that receives activation.
+        target: track
+        # For key_down/key_up only, add key: enter, space, escape, tab, arrow_up,
+        # arrow_down, arrow_left, arrow_right, home, end, delete, or backspace.
+      # Optional boolean guard; no action runs when it evaluates to false.
+      when:
+        # Negate the disabled flag.
+        op: not
+        # Ordered list containing exactly one operand for not.
+        args:
+          - # Read the caller's disabled value.
+            ref: properties.disabled
+      # Ordered side-effect actions; public properties must not be assigned directly.
+      actions:
+        - # Emit a declared public event to the consumer.
+          type: emit_event
+          # Name of the event defined in events.
+          event: checked_changed
+          # Required fields and typed values for the event payload.
+          payload:
+            # Compute the next checked value without committing it internally.
+            checked:
+              # Logical negation of the current value.
+              op: not
+              # Single operand of the not operation.
+              args:
+                - # Read the existing public value.
+                  ref: properties.checked
+    - # Unique interaction identifier.
+      name: receive_focus
+      # Define acquisition of transient private focus state.
+      description: Record keyboard focus when the track gains focus.
+      # Normalized input trigger.
+      trigger:
+        # Focus enters the interactive root.
+        type: focus_in
+        # Node receiving focus.
+        target: track
+      # Ordered state-changing actions.
+      actions:
+        - # Assign a previously declared internal state field.
+          type: set_state
+          # State name, without the state. reference prefix.
+          state: focused
+          # Literal new value.
+          value: true
+    - # Unique interaction identifier.
+      name: lose_focus
+      # Define release of transient private focus state.
+      description: Clear the focus state when the track loses focus.
+      # Normalized focus-loss trigger.
+      trigger:
+        # Focus leaves the interactive root.
+        type: focus_out
+        # Node losing focus.
+        target: track
+      # Ordered state-changing actions.
+      actions:
+        - # Assign a private state field.
+          type: set_state
+          # Target state field.
+          state: focused
+          # Literal new value.
+          value: false
+
+# Required transition list; [] means that no animation is requested.
+# Transitions affect presentation only and must not delay logical events or state changes.
+animations:
+  - # Node whose resolved property changes are animated.
+    target: thumb
+    # Dotted layout/style paths to animate when their resolved values change.
+    properties:
+      - layout.width  # Interpolate the diameter.
+      - layout.height  # Maintain a circle.
+      - layout.offset_y  # Keep the thumb centered.
+      - style.background_color  # Transition the thumb fill.
+      - layout.offset_x  # Animate horizontal travel between the two resting positions.
+    # Duration in milliseconds, including 0 for an immediate transition.
+    duration_ms: 150
+    # Optional delay in milliseconds before animation begins.
+    delay_ms: 0
+    # Portable easing: linear, ease_in, ease_out, or ease_in_out.
+    easing: ease_in_out
+    # Disable interpolation when the platform reports a reduced-motion preference.
+    respect_reduced_motion: true
+  - # Track node whose color changes are animated.
+    target: surface
+    # Resolved property paths; do not list undeclared or non-animatable paths.
+    properties:
+      - style.background_color  # Blend the track fill when the consumer changes checked.
+    # Duration in milliseconds.
+    duration_ms: 150
+    # Delay in milliseconds.
+    delay_ms: 0
+    # The same easing produces consistent motion intent across frameworks.
+    easing: ease_in_out
+    # Respect the user's reduced-motion preference where the platform provides one.
+    respect_reduced_motion: true
+
+# Required viewport-based overrides, evaluated before conditional variants.
+# Switch has a fixed geometry, so no responsive override is needed.
+responsive: []
+# Required component-level accessibility contract applied to the root node.
+accessibility:
+  # Semantic role, not a native control class. Other roles are listed in the schema.
+  role: switch
+  # Accessible name, bound to a public property so callers can customize it.
+  name:
+    # Input reference used for the name.
+    ref: properties.accessible_name
+  # Assistive description of the component's interaction, when useful.
+  description: Switches between checked and unchecked states.
+  # Value exposed to assistive technology; can be a literal or expression.
+  value:
+    # Read the current controlled value.
+    ref: properties.checked
+  # Whether assistive technology should announce the checked state.
+  checked:
+    # The same value that controls the visual state.
+    ref: properties.checked
+  # Whether the component is unavailable for the user's interaction.
+  disabled:
+    # Mirror the public disabled input.
+    ref: properties.disabled
+  # Whether the root should be excluded from assistive technology.
+  hidden: false
+  # Whether the root participates in keyboard focus; keep disabled switches out of focus order.
+  focusable:
+    # Negate the disabled input.
+    op: not
+    # Single boolean operand.
+    args:
+      - # Read the public disabled flag.
+        ref: properties.disabled
+  # Logical tab order (0 is natural order; -1 excludes sequential focus).
+  tab_index: 0
+
+# Verify the requested change separately from the consumer's resulting render.
+acceptance:
+  # Deliver one activation at a time without updating the consumer's input.
+  behavior:
+    - name: enable_switch  # Stable identifier for this activation scenario.
+      description: One activation must produce exactly one request.  # Observable outcome.
+      given:  # Initialize public inputs before delivering the activation.
+        properties.disabled: false  # Allow the control to handle activation.
+        properties.checked: false  # Supply the initial consumer-owned switch value.
+      when:  # Deliver one logical input regardless of native input modality.
+        - trigger:  # Model a single click, tap or keyboard activation.
+            type: activate  # Normalize all supported activation paths to one step.
+            target: track  # Send input to the interactive root.
+      expect:  # Verify the public event contract after that step.
+        - type: event  # Count notifications received by the consumer.
+          event: checked_changed  # Inspect only this declared event.
+          count: 1  # Reject missing or duplicate notifications.
+          payload:  # Report the proposed change to the parent.
+            checked: true  # Request the opposite of the supplied value.
+        - type: value  # Confirm that activation alone cannot commit a new value.
+          ref: properties.checked  # Inspect the public input after the event.
+          equals: false  # Retain the original value until the consumer updates it.
+    - name: disable_switch  # Stable identifier for this activation scenario.
+      description: One activation must produce exactly one request.  # Observable outcome.
+      given:  # Initialize public inputs before delivering the activation.
+        properties.disabled: false  # Allow the control to handle activation.
+        properties.checked: true  # Supply the initial consumer-owned switch value.
+      when:  # Deliver one logical input regardless of native input modality.
+        - trigger:  # Model a single click, tap or keyboard activation.
+            type: activate  # Normalize all supported activation paths to one step.
+            target: track  # Send input to the interactive root.
+      expect:  # Verify the public event contract after that step.
+        - type: event  # Count notifications received by the consumer.
+          event: checked_changed  # Inspect only this declared event.
+          count: 1  # Reject missing or duplicate notifications.
+          payload:  # Report the proposed change to the parent.
+            checked: false  # Request the opposite of the supplied value.
+        - type: value  # Confirm that activation alone cannot commit a new value.
+          ref: properties.checked  # Inspect the public input after the event.
+          equals: true  # Retain the original value until the consumer updates it.
+    - name: disabled_activation  # Stable identifier for this activation scenario.
+      description: Disabled activation must produce no event.  # Observable outcome.
+      given:  # Initialize public inputs before delivering the activation.
+        properties.disabled: true  # Block user interaction for this scenario.
+      when:  # Deliver one logical input regardless of native input modality.
+        - trigger:  # Model a single click, tap or keyboard activation.
+            type: activate  # Normalize all supported activation paths to one step.
+            target: track  # Send input to the interactive root.
+      expect:  # Verify the public event contract after that step.
+        - type: event  # Count notifications received by the consumer.
+          event: checked_changed  # Inspect only this declared event.
+          count: 0  # Reject any notification from a disabled control.
+  # Measure positions from the logical start edge after the transition settles.
+  visual:
+    - name: unchecked_default  # Stable identifier for this rendering scenario.
+      description: Verify the unchecked track geometry and thumb inset.  # Visual requirement under test.
+      viewport:  # Compare all framework renders at the same logical viewport size.
+        width: 320  # Logical width supplied by the host before measuring the component.
+        height: 180  # Logical height available to this test fixture.
+      given:  # Set only the listed inputs and use declared defaults elsewhere.
+        properties.checked: false  # Display the unchecked state.
+      expect:  # Compare each resolved field after any transitions have settled.
+        - target: track  # Inspect this node by its stable structure ID.
+          path: layout.width  # Read the resolved value after bindings and overrides.
+          equals: 52  # Keep the fixed track width.
+        - target: track  # Inspect this node by its stable structure ID.
+          path: layout.height  # Read the resolved value after bindings and overrides.
+          equals: 32  # Keep the fixed track height.
+        - target: surface  # Inspect the single rounded surface.
+          path: style.background_color  # Read the resolved value after bindings and overrides.
+          equals: { ref: tokens.track_off }  # Use the neutral off color.
+        - { target: surface, path: style.border_width, equals: 2 }  # Preserve the resting stroke.
+        - { target: surface, path: style.border_color, equals: { ref: tokens.thumb_color } }  # Match the handle.
+        - target: thumb  # Inspect this node by its stable structure ID.
+          path: layout.offset_x  # Read the resolved value after bindings and overrides.
+          equals: 8  # Inset the thumb from the start edge.
+        - { target: thumb, path: layout.width, equals: 16 }  # Smaller off handle.
+        - { target: check, path: visible, equals: false }  # Off has no icon.
+      tolerance:  # Limit acceptable differences when comparing actual rendered results.
+        geometry_px: 1  # Allow up to one logical pixel of rounding in measured geometry.
+        color_channel: 2  # Allow up to two steps per 8-bit color channel.
+    - name: checked_focused  # Stable identifier for this rendering scenario.
+      description: Verify that focus leaves the checked position unchanged.  # Visual requirement under test.
+      viewport:  # Compare all framework renders at the same logical viewport size.
+        width: 320  # Logical width supplied by the host before measuring the component.
+        height: 180  # Logical height available to this test fixture.
+      given:  # Set only the listed inputs and use declared defaults elsewhere.
+        properties.checked: true  # Supply the updated value externally.
+        state.focused: true  # Simulate keyboard focus on the enabled root.
+      expect:  # Compare each resolved field after any transitions have settled.
+        - target: surface  # Inspect the selected surface.
+          path: style.background_color  # Read the resolved value after bindings and overrides.
+          equals: { ref: tokens.track_on }  # Use the shared primary color.
+        - { target: surface, path: style.border_width, equals: 0 }  # No selected outline.
+        - target: thumb  # Inspect this node by its stable structure ID.
+          path: layout.offset_x  # Read the resolved value after bindings and overrides.
+          equals: 24  # Preserve the four-pixel end inset.
+        - { target: thumb, path: layout.width, equals: 24 }  # Larger selected handle.
+        - { target: check, path: visible, equals: true }  # Display the selected icon.
+        - { target: check, path: asset, equals: "@/icons/check.svg" }  # Use the standard library.
+        - target: track  # Check the track edge while focused.
+          path: style.border_width  # Inspect the resolved stroke.
+          equals: 0  # Keep the track borderless.
+      tolerance:  # Limit acceptable differences when comparing actual rendered results.
+        geometry_px: 1  # Allow up to one logical pixel of rounding in measured geometry.
+        color_channel: 2  # Allow up to two steps per 8-bit color channel.
+    - name: disabled_checked  # Stable identifier for this rendering scenario.
+      description: Keep the selected value visible when interaction is blocked.  # Visual requirement under test.
+      viewport:  # Compare all framework renders at the same logical viewport size.
+        width: 320  # Logical width supplied by the host before measuring the component.
+        height: 180  # Logical height available to this test fixture.
+      given:  # Set only the listed inputs and use declared defaults elsewhere.
+        properties.checked: true  # Set the controlled value while unavailable.
+        properties.disabled: true  # Disable user activation.
+        state.focused: true  # Simulate pending focus loss.
+      expect:  # Compare each resolved field after any transitions have settled.
+        - target: track  # Inspect this node by its stable structure ID.
+          path: style.opacity  # Read the resolved value after bindings and overrides.
+          equals: 0.5  # Dim the whole track.
+        - target: thumb  # Inspect this node by its stable structure ID.
+          path: layout.offset_x  # Read the resolved value after bindings and overrides.
+          equals: 24  # Keep the checked position.
+        - target: track  # Check the track edge while disabled.
+          path: style.border_width  # Inspect the resolved stroke.
+          equals: 0  # Keep the track borderless.
+      tolerance:  # Limit acceptable differences when comparing actual rendered results.
+        geometry_px: 1  # Allow up to one logical pixel of rounding in measured geometry.
+        color_channel: 2  # Allow up to two steps per 8-bit color channel.

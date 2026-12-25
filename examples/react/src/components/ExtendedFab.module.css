@@ -1,0 +1,85 @@
+@import './motion.css';
+
+.button {
+  --side: 56px;
+  --icon: 24px;
+  --inset: 16px;
+  --shadow: 0 3px 8px #00000033;
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  box-sizing: border-box;
+  flex: none;
+  gap: 8px;
+  padding: 0 var(--inset);
+  border: 0;
+  border-radius: 16px;
+  overflow: clip;
+  interpolate-size: allow-keywords;
+  width: max-content;
+  min-width: var(--side);
+  height: var(--side);
+  font: 500 16px/24px Inter, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  background: var(--color-primary-container);
+  color: var(--color-on-primary-container);
+  box-shadow: var(--shadow);
+  transition: width var(--motion-fast-spatial), box-shadow var(--motion-fast-effects);
+}
+
+.button[data-variant="medium"] {
+  --side: 80px;
+  --icon: 28px;
+  --inset: 26px;
+  gap: 16px;
+  border-radius: 20px;
+  font: 400 22px/28px Inter, sans-serif;
+}
+
+.button[data-variant="large"] {
+  --side: 96px;
+  --icon: 32px;
+  --inset: 28px;
+  gap: 20px;
+  border-radius: 28px;
+  font: 400 24px/32px Inter, sans-serif;
+}
+
+.icon {
+  flex: none;
+  width: var(--icon);
+  height: var(--icon);
+  background: currentColor;
+  mask: center / contain no-repeat;
+  transition: translate var(--motion-fast-spatial);
+}
+
+.caption { flex: none; transition: opacity var(--motion-fast-effects); }
+.button[data-expanded="false"] { width: var(--side); }
+.button[data-expanded="false"] .caption { opacity: 0; }
+.button[data-expanded="false"] .icon { translate: calc((var(--side) - var(--icon)) / 2 - var(--inset)); }
+
+.button::before, .button i {
+  pointer-events: none;
+  position: absolute;
+  opacity: 0;
+  background: currentColor;
+}
+.button::before { content: ''; inset: 0; transition: opacity var(--motion-fast-effects); }
+.button i { width: 240%; aspect-ratio: 1; border-radius: 50%; translate: -50% -50%; }
+.button:enabled:hover { box-shadow: 0 4px 12px #00000033; }
+.button:enabled:hover::before { opacity: .08; }
+.button:enabled:is(:focus-visible, :active) { outline: none; box-shadow: var(--shadow); }
+.button:enabled:is(:focus-visible, :active)::before { opacity: .1; }
+.button:disabled {
+  background: color-mix(in srgb, var(--color-on-surface) 12%, transparent);
+  color: color-mix(in srgb, var(--color-on-surface) 38%, transparent);
+  box-shadow: none;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button, .button::before, .icon, .caption { transition: none; }
+  .button i { display: none; }
+}

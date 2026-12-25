@@ -1,0 +1,102 @@
+.material-button-group {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: var(--group-height);
+  gap: var(--group-gap);
+}
+
+.material-button-group[data-size="xs"] {
+  --group-height: 32px;
+  --group-gap: 18px;
+  --inner: 8px;
+  --pressed-inner: 4px;
+  --pressed: 8px;
+  --selected: 12px;
+  --group-font: 14px;
+}
+.material-button-group[data-size="s"] {
+  --group-height: 40px;
+  --group-gap: 12px;
+  --inner: 8px;
+  --pressed-inner: 4px;
+  --pressed: 8px;
+  --selected: 12px;
+  --group-font: 14px;
+}
+.material-button-group[data-size="m"] {
+  --group-height: 56px;
+  --group-gap: 8px;
+  --inner: 8px;
+  --pressed-inner: 4px;
+  --pressed: 12px;
+  --selected: 16px;
+  --group-font: 16px;
+}
+.material-button-group[data-size="l"] {
+  --group-height: 96px;
+  --group-gap: 8px;
+  --inner: 16px;
+  --pressed-inner: 12px;
+  --pressed: 16px;
+  --selected: 28px;
+  --group-font: 24px;
+}
+.material-button-group[data-size="xl"] {
+  --group-height: 136px;
+  --group-gap: 8px;
+  --inner: 20px;
+  --pressed-inner: 16px;
+  --pressed: 16px;
+  --selected: 28px;
+  --group-font: 32px;
+}
+.material-button-group[data-variant="connected"] { gap: 2px; }
+.material-button-group > button {
+  --round: calc(var(--group-height) / 2);
+  --shape: var(--round);
+  --start: var(--shape);
+  --end: var(--shape);
+}
+.material-button-group[data-variant] > button[data-pressed] {
+  flex: var(--share, 1) 1 0px;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  font: 500 var(--group-font)/1.35 Inter, sans-serif;
+  border-start-start-radius: var(--start);
+  border-end-start-radius: var(--start);
+  border-start-end-radius: var(--end);
+  border-end-end-radius: var(--end);
+  transition: flex-grow var(--motion-fast-spatial), border-radius var(--motion-fast-spatial),
+              background-color var(--motion-fast-effects), color var(--motion-fast-effects);
+}
+.material-button-group > button > span { max-width: calc(100% - 8px); }
+.material-button-group > button[aria-pressed="true"] { --shape: var(--selected); }
+.material-button-group > button[data-pressed="true"] { --shape: var(--pressed); }
+
+/* Borrow 15% from the sole neighbor at the ends, or half from each side. */
+.material-button-group[data-variant="standard"] > button[data-pressed="true"]:not(:only-child) { --share: 1.15; }
+.material-button-group[data-variant="standard"] > button:has(+ [data-pressed="true"]),
+.material-button-group[data-variant="standard"] > [data-pressed="true"] + button { --share: .925; }
+.material-button-group[data-variant="standard"] > button:has(+ [data-pressed="true"]:last-child),
+.material-button-group[data-variant="standard"] > [data-pressed="true"]:first-child + button { --share: .85; }
+
+.material-button-group[data-variant="connected"] > button { --shape: var(--inner); }
+.material-button-group[data-variant="connected"] > button[aria-pressed="true"] { --shape: var(--round); }
+.material-button-group[data-variant="connected"] > button[data-pressed="true"] { --shape: var(--pressed-inner); }
+.material-button-group[data-variant="connected"] > button:first-child { --start: var(--round); }
+.material-button-group[data-variant="connected"] > button:last-child { --end: var(--round); }
+
+/* Extend the hit area without changing the XS/S painted heights. */
+.material-button-group > button::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  height: max(100%, 48px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .material-button-group[data-variant] > button[data-pressed], .material-button-group > button::before { transition: none; }
+}

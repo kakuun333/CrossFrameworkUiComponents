@@ -1,0 +1,228 @@
+# Material 3 Expressive extended floating action button.
+schema_version: "1.3.0"  # Portable component format.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Shared palette.
+theme: "@/styles/themes/light.yaml"  # Default theme.
+component:  # Registry entry.
+  name: ExtendedFab  # Public name.
+  description: A floating action button with an icon and a label for the main action on a screen.  # Library summary.
+  version: "1.0.0"  # Initial contract.
+  category: actions  # Command control.
+  tags: [extended, fab, floating, button, material]  # Search terms.
+tokens:  # Use matching container and content colors.
+  container: { type: color, value: $color_primary_container, description: Raised surface. }  # Primary container.
+  ink: { type: color, value: $color_on_primary_container, description: Icon and label color. }  # State layers use the same color.
+  on_surface: { type: color, value: $color_on_surface, description: Disabled base and content. }  # Apply separate alpha values.
+properties:  # The host decides when to collapse.
+  variant: { type: enum, enum_values: [small, medium, large], default: small, required: false, description: Size of the floating action. }  # Material Expressive sizes.
+  label: { type: string, default: Save changes, required: false, description: Short nonempty action name retained when collapsed. }  # Localized by the host.
+  icon: { type: asset, default: "@/icons/check.svg", required: false, description: Recognizable monochrome action icon. }  # Remains visible.
+  expanded: { type: boolean, default: true, required: false, description: Show the label alongside the icon. }  # Controlled independently of activation.
+  disabled: { type: boolean, default: false, required: false, description: Block input and keyboard focus. }  # Preserve size.
+slots: {}  # Only the icon and label.
+state:  # Local feedback.
+  hovered: { type: boolean, default: false, description: Pointer inside the control. }  # Increase elevation.
+  focused: { type: boolean, default: false, description: Keyboard focus. }  # Use a tint.
+  pressed: { type: boolean, default: false, description: Active pointer or key press. }  # Press tint.
+events:  # A single action.
+  activated:  # Same event in either expansion state.
+    description: Invoke the main action once.  # No automatic collapse.
+    payload: {}  # No arguments.
+structure:  # Animate the actual hit area and clip the full-size label.
+  id: button  # One accessible target.
+  kind: container  # The small variant defines the default metrics.
+  enabled: &enabled { op: not, args: [{ ref: properties.disabled }] }  # Skip disabled actions.
+  layout:  # Start-aligned contents.
+    mode: row  # Icon then label.
+    align: center  # Vertically centered.
+    width: { op: if, args: [&expanded { ref: properties.expanded }, auto, 56] }  # Animate intrinsic width to a square.
+    min_width: 56  # Clamp spring undershoot.
+    height: 56  # Fixed during expansion.
+    padding: { left: 16, right: 16, top: 0, bottom: 0 }  # Small insets.
+    gap: 8  # Space before the label.
+    overflow: clip  # Bound the ripple and caption.
+  style:  # Primary container at elevation level three.
+    background_color: { ref: tokens.container }  # Themed fill.
+    foreground_color: &ink { ref: tokens.ink }  # Ripple ink.
+    corner_radius: 16  # Large corners.
+    border_width: 0  # Focus uses a state layer.
+    cursor: pointer  # Interactive.
+    shadow: &rest { color: "#00000033", offset_x: 0, offset_y: 3, blur_radius: 8 }  # Resting elevation.
+  children:  # Keep glyph and text at their natural size during motion.
+    - id: feedback  # A single state layer.
+      kind: container  # Clipped by the parent.
+      layout: { position: absolute, width: fill, height: fill, anchor_x: start, anchor_y: start }  # Cover the target.
+      style: { background_color: *ink, opacity: 0 }  # Transparent at rest.
+      accessibility: &decorative { role: none, hidden: true }  # No extra announcements.
+    - id: glyph  # Persistent icon.
+      kind: icon  # Use the supplied asset as a mask.
+      asset: { ref: properties.icon }  # Consumer icon.
+      layout: { width: 24, height: 24 }  # Small glyph.
+      style: { foreground_color: *ink }  # Match the label.
+      accessibility: *decorative  # The parent names the action.
+    - id: caption  # Keep the text measurable when collapsed.
+      kind: text  # One line.
+      text: { ref: properties.label }  # Same as the accessible name.
+      style:  # Fade independently of width.
+        opacity: { op: if, args: [*expanded, 1, 0] }  # Fast Effects.
+        typography: { font_family: Inter, font_size: 16, font_weight: 500, line_height: 24, color: *ink, wrap: false }  # Title medium.
+      accessibility: *decorative  # Avoid duplicate announcements.
+variants:  # Size, state layer and elevation.
+  - name: medium  # 80px container.
+    description: Apply medium size metrics.  # Preserve the label and icon.
+    when: { op: eq, args: [{ ref: properties.variant }, medium] }  # Host choice.
+    priority: 1  # Before interaction states.
+    overrides:  # Change geometry together.
+      - target: button  # Match the collapsed square to the height.
+        layout: { width: { op: if, args: [*expanded, auto, 80] }, min_width: 80, height: 80, gap: 16, padding: { left: 26, right: 26, top: 0, bottom: 0 } }  # Symmetric insets.
+        style: { corner_radius: 20 }  # Rounded container.
+      - { target: glyph, layout: { width: 28, height: 28 } }  # Center the collapsed icon.
+      - { target: caption, style: { typography: { font_size: 22, font_weight: 400, line_height: 28 } } }  # Single line.
+  - name: large  # 96px container.
+    description: Apply large size metrics.  # Preserve the label and icon.
+    when: { op: eq, args: [{ ref: properties.variant }, large] }  # Host choice.
+    priority: 1  # Before interaction states.
+    overrides:  # Change geometry together.
+      - target: button  # Match the collapsed square to the height.
+        layout: { width: { op: if, args: [*expanded, auto, 96] }, min_width: 96, height: 96, gap: 20, padding: { left: 28, right: 28, top: 0, bottom: 0 } }  # Symmetric insets.
+        style: { corner_radius: 28 }  # Rounded container.
+      - { target: glyph, layout: { width: 32, height: 32, offset_x: { op: if, args: [*expanded, 0, 4] } } }  # Center the collapsed icon.
+      - { target: caption, style: { typography: { font_size: 24, font_weight: 400, line_height: 32 } } }  # Single line.
+  - name: hovered  # Raise the button.
+    description: Elevate and tint on hover.  # Pointer feedback.
+    when: { ref: state.hovered }  # Hovered.
+    priority: 10  # Below focus and press.
+    overrides:  # Level four.
+      - { target: button, style: { shadow: { color: "#00000033", offset_x: 0, offset_y: 4, blur_radius: 12 } } }  # Taller shadow.
+      - { target: feedback, style: { opacity: 0.08 } }  # Hover tint.
+  - name: active  # Keyboard focus or press.
+    description: Restore resting elevation and increase tint.  # No stroke.
+    when: { op: or, args: [{ ref: state.focused }, { ref: state.pressed }] }  # Shared state layer.
+    priority: 20  # Overrides hover.
+    overrides:  # One tint.
+      - { target: button, style: { shadow: *rest } }  # Resting elevation.
+      - { target: feedback, style: { opacity: 0.1 } }  # Ten percent.
+  - name: disabled  # Keep the target in layout.
+    description: Remove elevation and suppress feedback.  # No action.
+    when: { ref: properties.disabled }  # Host flag.
+    priority: 30  # Last.
+    overrides:  # Use the feedback layer as a disabled surface.
+      - { target: button, style: { cursor: default, background_color: "#00000000", shadow: { color: "#00000000", offset_x: 0, offset_y: 0, blur_radius: 0 } } }  # Flat.
+      - { target: feedback, style: { background_color: &neutral { ref: tokens.on_surface }, opacity: 0.12 } }  # Disabled container.
+      - { target: glyph, style: { foreground_color: *neutral, opacity: 0.38 } }  # Disabled icon.
+      - { target: caption, style: { typography: { color: *neutral }, opacity: { op: if, args: [*expanded, 0.38, 0] } } }  # Disabled text.
+behavior:  # Activation never changes the host's expansion choice.
+  state_management: controlled  # External ownership.
+  interactions:  # One semantic activation for all modalities.
+    - name: invoke  # Main action.
+      description: Invoke the enabled action once.  # Same for both widths.
+      trigger: &activate { type: activate, target: button }  # Native activation.
+      when: *enabled  # Ignore disabled input.
+      actions: [{ type: emit_event, event: activated, payload: {} }]  # No state mutation.
+    - name: pointer_enter  # Presentation only.
+      description: Set hovered feedback.  # No public event.
+      trigger: { type: pointer_enter, target: button }  # Root input.
+      actions:  # Update transient state.
+        - { type: set_state, state: hovered, value: true }  # hovered layer.
+    - name: pointer_leave  # Presentation only.
+      description: Clear hovered feedback.  # No public event.
+      trigger: { type: pointer_leave, target: button }  # Root input.
+      actions:  # Update transient state.
+        - { type: set_state, state: hovered, value: false }  # hovered layer.
+        - { type: set_state, state: pressed, value: false }  # Cancel a pending press.
+    - name: space_down  # Space starts a press.
+      description: Tint the surface while Space is held.  # Activation is separate.
+      trigger: { type: key_down, target: button, key: space }  # Space.
+      actions: &press_actions [{ type: set_state, state: pressed, value: true }]  # Pressed tint.
+    - name: enter_down  # Enter starts a press.
+      description: Tint the surface while Enter is held.  # Activation is separate.
+      trigger: { type: key_down, target: button, key: enter }  # Enter.
+      actions: *press_actions  # Same feedback.
+    - name: space_up  # End the press.
+      description: Restore the resting tint.  # No second activation.
+      trigger: { type: key_up, target: button, key: space }  # Space.
+      actions: &release_actions [{ type: set_state, state: pressed, value: false }]  # Release.
+    - name: enter_up  # End the press.
+      description: Restore the resting tint.  # No second activation.
+      trigger: { type: key_up, target: button, key: enter }  # Enter.
+      actions: *release_actions  # Release.
+    - name: pointer_down  # Presentation only.
+      description: Set pressed feedback.  # No public event.
+      trigger: { type: pointer_down, target: button }  # Root input.
+      actions:  # Update transient state.
+        - { type: set_state, state: pressed, value: true }  # pressed layer.
+    - name: pointer_up  # Presentation only.
+      description: Clear pressed feedback.  # No public event.
+      trigger: { type: pointer_up, target: button }  # Root input.
+      actions:  # Update transient state.
+        - { type: set_state, state: pressed, value: false }  # pressed layer.
+    - name: cancel  # Presentation only.
+      description: Clear pressed feedback.  # No public event.
+      trigger: { type: cancel, target: button }  # Root input.
+      actions:  # Update transient state.
+        - { type: set_state, state: pressed, value: false }  # pressed layer.
+    - name: focus_in  # Presentation only.
+      description: Set focused feedback.  # No public event.
+      trigger: { type: focus_in, target: button }  # Root input.
+      actions:  # Update transient state.
+        - { type: set_state, state: focused, value: true }  # focused layer.
+    - name: focus_out  # Presentation only.
+      description: Clear focused feedback.  # No public event.
+      trigger: { type: focus_out, target: button }  # Root input.
+      actions:  # Update transient state.
+        - { type: set_state, state: focused, value: false }  # focused layer.
+        - { type: set_state, state: pressed, value: false }  # Cancel a pending press.
+animations:  # Map the Material Expressive springs to bounded samples in the preview.
+  - { target: button, properties: [layout.width], duration_ms: 320, easing: expressive_fast_spatial, respect_reduced_motion: true }  # Interpolate between square and measured content.
+  - { target: glyph, properties: [layout.offset_x], duration_ms: 320, easing: expressive_fast_spatial, respect_reduced_motion: true }  # Center the large glyph.
+  - { target: caption, properties: [style.opacity], duration_ms: 160, easing: expressive_fast_effects, respect_reduced_motion: true }  # Fade without scaling the text.
+  - { target: feedback, properties: [style.opacity], duration_ms: 160, easing: expressive_fast_effects, respect_reduced_motion: true }  # Tint changes.
+  - { target: button, properties: [style.shadow], duration_ms: 160, easing: expressive_fast_effects, respect_reduced_motion: true }  # Elevation changes.
+responsive: []  # Host controls expansion.
+accessibility:  # One named command.
+  role: button  # No toggle semantics.
+  name: { ref: properties.label }  # Keep the full name even when collapsed.
+  disabled: { ref: properties.disabled }  # Expose availability.
+  focusable: *enabled  # Skip disabled input.
+acceptance:  # Check state ownership and visible geometry.
+  behavior:  # Commands.
+    - name: collapsed_activation  # Same semantics at either width.
+      description: Activate once without expanding.  # Caller decides when to expand.
+      given: { properties.expanded: false }  # Compact.
+      when: [{ trigger: *activate }]  # One activation.
+      expect:  # One event without a state change.
+        - { type: event, event: activated, count: 1 }  # Action.
+        - { type: value, ref: properties.expanded, equals: false }  # Still compact.
+    - name: unavailable  # Disabled.
+      description: Suppress activation when disabled.  # No event.
+      given: { properties.disabled: true }  # Disabled.
+      when: [{ trigger: *activate }]  # Try to activate.
+      expect: [{ type: event, event: activated, count: 0 }]  # No command.
+  visual:  # Verify settled positions.
+    - name: expanded_small  # Default.
+      description: Show an icon and the full action name.  # Small.
+      viewport: &viewport { width: 320, height: 180 }  # Logical pixels.
+      given: {}  # Defaults.
+      expect:  # Small metrics.
+        - { target: button, path: layout.height, equals: 56 }  # Height.
+        - { target: glyph, path: layout.width, equals: 24 }  # Icon.
+        - { target: caption, path: style.opacity, equals: 1 }  # Visible.
+      tolerance: &tolerance { geometry_px: 1, color_channel: 2 }  # Allow rounding.
+    - name: expanded_medium  # Medium.
+      description: Use a larger label and gap.  # Expanded.
+      viewport: *viewport  # Same fixture.
+      given: { properties.variant: medium }  # Medium.
+      expect:  # Medium metrics.
+        - { target: button, path: layout.height, equals: 80 }  # Height.
+        - { target: button, path: layout.gap, equals: 16 }  # Icon gap.
+        - { target: caption, path: style.typography.font_size, equals: 22 }  # Title large.
+      tolerance: *tolerance  # Same tolerance.
+    - name: collapsed_large  # Compact.
+      description: Center the large icon in a square.  # Hide text visually.
+      viewport: *viewport  # Same fixture.
+      given: { properties.variant: large, properties.expanded: false }  # Icon only.
+      expect:  # Visible geometry.
+        - { target: button, path: layout.width, equals: 96 }  # Square.
+        - { target: button, path: layout.height, equals: 96 }  # Fixed height.
+        - { target: glyph, path: layout.width, equals: 32 }  # Large icon.
+        - { target: caption, path: style.opacity, equals: 0 }  # Keep its accessible name.
+      tolerance: *tolerance  # Same tolerance.

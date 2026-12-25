@@ -1,0 +1,114 @@
+# Numeric scroll field. The adapter renders a moving window of neighboring values.
+schema_version: "1.3.0"  # Portable DSL.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Shared Material roles.
+theme: "@/styles/themes/light.yaml"  # Default palette.
+component:  # Registry entry.
+  name: ScrollField  # Public reference.
+  description: Select an integer by scrolling, tapping adjacent values or typing into the center.  # Discovery summary.
+  version: "1.0.2"  # Web text selection is limited to direct input.
+  category: inputs  # Numeric input.
+  tags: [number, scroll, picker, measurement]  # Registry keywords.
+tokens:  # Field geometry and theme roles.
+  surface: { type: color, value: $color_surface_container_lowest, description: Field background. }  # Lowest surface.
+  ink: { type: color, value: $color_on_surface, description: Selected value. }  # Center text.
+  inactive: { type: color, value: $color_outline, description: Adjacent values. }  # Clipped neighbors.
+  primary: { type: color, value: $color_primary, description: Focus ring and editing accent. }  # Input text and focus outline.
+  pitch: { type: length, value: 52, description: Distance between value centers. }  # One scroll step in logical pixels.
+  selected_size: { type: length, value: 57, description: Selected and input text size. }  # Display large.
+  adjacent_size: { type: length, value: 45, description: Adjacent text size. }  # Display medium.
+properties:  # Host configuration.
+  value: { type: integer, default: 30, required: false, description: Accepted integer on the step grid. Only the editable draft supports text selection. }  # Keep displayed numbers out of page selection.
+  minimum: { type: integer, default: 0, required: false, description: First value from 0 through 9999. }  # Inclusive.
+  maximum: { type: integer, default: 59, required: false, description: Inclusive upper limit up to 9999. }  # Round down to a reachable step.
+  step: { type: integer, default: 1, required: false, description: Positive integer increment from minimum. }  # Count from minimum.
+  looping: { type: boolean, default: false, required: false, description: Wrap between the first and last reachable values. }  # A single option stays fixed.
+  size: { type: enum, enum_values: [small, medium, large], default: small, required: false, description: Use small for one or two digits and medium or large for three or four. }  # Size for the widest value.
+  min_digits: { type: integer, default: 1, required: false, description: Pad displayed integers with zeros to this many digits from one through four. }  # For example 05 seconds.
+  disabled: { type: boolean, default: false, required: false, description: "Keep the accepted value centered. Ignore dragging, wheel input, taps, typing and focus." }  # No visual movement or value_changed.
+  accessible_name: { type: string, default: Value, required: false, description: Name the measurement and unit for each field. }  # Include the unit.
+slots: {}  # Place unit labels outside.
+state: {}  # The adapter owns drag offset, mode and numeric draft.
+events:  # One event for all input methods.
+  value_changed:  # Wait for host acceptance.
+    description: Request a different valid value once per commit.  # No event on cancellation.
+    payload:  # One numeric field.
+      value: { type: integer, required: true, description: Proposed integer without display padding. }  # Never emit the formatted string.
+structure:  # The adapter renders five nearby slots and the editor.
+  id: field  # Event target.
+  kind: container  # Clip the rows and exclude them from text selection even when disabled.
+  enabled: &enabled { op: not, args: [{ ref: properties.disabled }] }  # Block input when disabled.
+  layout: { mode: column, width: 96, height: 120, align: center, justify: center, overflow: clip }  # Small width with a shared vertical center.
+  style:  # Rounded surface.
+    background_color: { ref: tokens.surface }  # Themed fill.
+    foreground_color: { ref: tokens.ink }  # Default text.
+    corner_radius: 16  # Large shape.
+variants:  # Change width independently of interaction state.
+  - name: medium  # Three-digit width.
+    description: Three digits.  # Includes a leading zero if requested.
+    priority: 1  # Override the small layout.
+    when: { op: eq, args: [{ ref: properties.size }, medium] }  # Explicit size selection.
+    overrides: [{ target: field, layout: { width: 128 } }]  # Preserve the common height.
+  - name: large  # Four-digit width.
+    description: Four digits.  # For example a year.
+    priority: 2  # Disjoint from medium.
+    when: { op: eq, args: [{ ref: properties.size }, large] }  # Explicit size selection.
+    overrides: [{ target: field, layout: { width: 160 } }]  # Leave room for all four digits.
+  - name: disabled  # Apply after sizing.
+    description: Cancel any gesture, snap animation or draft and clear accumulated wheel input immediately.  # Release pointer capture without committing.
+    priority: 3  # Independent of width.
+    when: { ref: properties.disabled }  # Controlled input.
+    overrides: [{ target: field, style: { opacity: 0.38 } }]  # Reduce opacity once.
+behavior:  # On the web, suppress native text selection during drags and clear the selection when editing ends.
+  state_management: controlled  # Commit through the host.
+  interactions:  # Unify pointer and keyboard input.
+    - name: commit  # Emit after snapping or submitting.
+      description: Normalize a settled swipe, wheel, neighbor tap, key or valid editor commit to one proposal.  # Discard invalid drafts.
+      trigger: { type: value_changed, target: field }  # Adapter provides a valid grid value.
+      when: { op: and, args: [*enabled, { op: ne, args: [{ ref: event.value }, { ref: properties.value }] }] }  # Suppress unchanged proposals.
+      actions: [{ type: emit_event, event: value_changed, payload: { value: { ref: event.value } } }]  # Forward the unpadded integer.
+animations: []  # Native scrolling snaps to the accepted value. Honor reduced motion.
+responsive: []  # The host composes fields side by side.
+accessibility:  # Expose one numeric focus target.
+  role: spinbutton  # Allow increment and decrement.
+  name: { ref: properties.accessible_name }  # Distinguish adjacent units.
+  value: { ref: properties.value }  # Announce the accepted integer.
+  disabled: { ref: properties.disabled }  # Report blocked input.
+  focusable: *enabled  # Skip disabled fields.
+acceptance:  # Check controlled behavior and field geometry.
+  behavior:  # Normalized adapter events.
+    - name: wrap  # Cross the upper boundary.
+      description: Pass the last item in a looping field without mutating its value.  # Verify proposal ownership.
+      given: { properties.value: 59, properties.looping: true }  # Last second.
+      when: [{ trigger: { type: value_changed, target: field }, data: { value: 0 } }]  # Next reachable second.
+      expect:  # One proposal only.
+        - { type: event, event: value_changed, count: 1, payload: { value: 0 } }  # Return to zero.
+        - { type: value, ref: properties.value, equals: 59 }  # Host has not committed.
+    - name: disabled  # Block gestures as well as commits.
+      description: Keep a disabled looping field stationary and ignore proposals.  # No temporary scroll offset.
+      given: { properties.disabled: true, properties.looping: true, properties.value: 30 }  # Interior value.
+      when:  # Wheel, upward drag and a synthetic proposal.
+        - { trigger: { type: scroll, target: field }, data: { delta_y: 52 } }  # One row.
+        - { trigger: { type: pointer_down, target: field }, data: { x: 48, y: 108 } }  # Start near the bottom.
+        - { trigger: { type: pointer_up, target: field }, data: { x: 48, y: 56 } }  # Release one row higher.
+        - { trigger: { type: value_changed, target: field }, data: { value: 31 } }  # Even a direct proposal is ignored.
+      expect:  # Preserve host ownership.
+        - { type: event, event: value_changed, count: 0 }  # No callback.
+        - { type: value, ref: properties.value, equals: 30 }  # Keep the accepted number.
+  visual:  # Outer geometry.
+    - name: disabled_field  # No focus or input.
+      description: Show the accepted number on a muted inactive field.  # Still render the neighbors.
+      viewport: { width: 320, height: 180 }  # Standalone test canvas.
+      given: { properties.disabled: true }  # Disable before interaction.
+      expect:  # Block the field itself.
+        - { target: field, path: enabled, equals: false }  # Do not begin a gesture.
+        - { target: field, path: style.opacity, equals: 0.38 }  # Muted surface.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Rasterization allowance.
+    - name: four_digits  # Largest width.
+      description: Keep the center aligned to other fields.  # All sizes use a common height.
+      viewport: { width: 320, height: 180 }  # Standalone test canvas.
+      given: { properties.value: 2026, properties.maximum: 9999, properties.size: large }  # Year example.
+      expect:  # Inspect resolved properties.
+        - { target: field, path: layout.width, equals: 160 }  # Large variant.
+        - { target: field, path: layout.height, equals: 120 }  # Two partial neighbors.
+        - { target: field, path: style.corner_radius, equals: 16 }  # Clip corners.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Rasterization allowance.

@@ -1,0 +1,64 @@
+.material-grid-view {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  outline: none;
+  overflow-anchor: none;
+}
+
+.material-grid-view > div {
+  display: grid;
+  align-content: start;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.material-grid-view [role="option"] {
+  display: grid;
+  place-items: center;
+  position: relative;
+  min-width: 0;
+  box-sizing: border-box;
+  border-radius: var(--grid-radius, 12px);
+  background: var(--grid-surface, var(--color-surface-container));
+  color: var(--grid-ink, var(--color-on-surface));
+  overflow: hidden;
+  user-select: none;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.material-grid-view [role="option"] > * { pointer-events: none; }
+.material-grid-view [role="option"][aria-selected="true"] {
+  background: var(--grid-selected, var(--color-secondary-container));
+  color: var(--grid-on-selected, var(--color-on-secondary-container));
+}
+
+.material-grid-view [role="option"]::before, .material-grid-view [role="option"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.material-grid-view [role="option"]::before { background: currentColor; opacity: 0; }
+.material-grid-view [role="option"]:hover::before { opacity: var(--grid-hover, .08); }
+.material-grid-view[data-pressing] [data-current]::before,
+.material-grid-view [role="option"]:active::before { opacity: var(--grid-pressed, .12); }
+.material-grid-view [aria-selected="true"]::after {
+  box-shadow: inset 0 0 0 2px var(--grid-primary, var(--color-primary));
+}
+.material-grid-view:focus-visible [data-current]::after {
+  outline: 3px solid var(--grid-primary, var(--color-primary));
+  outline-offset: -6px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .material-grid-view [role="option"] { transition: background-color 160ms, color 160ms; }
+  .material-grid-view [role="option"]::before { transition: opacity 160ms; }
+}

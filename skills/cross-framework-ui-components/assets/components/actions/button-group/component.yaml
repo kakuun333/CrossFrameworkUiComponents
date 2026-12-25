@@ -1,0 +1,150 @@
+# Material 3 Expressive button groups. Repeat Button once per item in the native adapter.
+schema_version: "1.3.0"  # Portable contract.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Shared roles.
+theme: "@/styles/themes/light.yaml"  # Host may override.
+component:  # Public discovery.
+  name: ButtonGroup  # Related actions or choices.
+  version: "1.0.0"  # Initial release.
+  description: Standard or connected buttons for actions and single or multiple selection.  # Replaces segmented buttons.
+  category: actions  # Button family.
+  tags: [buttons, group, connected, segmented, toggle, selection]  # Search terms.
+tokens:  # Tonal Button roles.
+  primary: { type: color, value: $color_primary, description: Material primary. }  # Theme role.
+  secondary: { type: color, value: $color_secondary, description: Material secondary. }  # Theme role.
+  on_secondary: { type: color, value: $color_on_secondary, description: Material on secondary. }  # Theme role.
+  secondary_container: { type: color, value: $color_secondary_container, description: Material secondary container. }  # Theme role.
+  on_secondary_container: { type: color, value: $color_on_secondary_container, description: Material on secondary container. }  # Theme role.
+  on_surface: { type: color, value: $color_on_surface, description: Material on surface. }  # Theme role.
+  expansion: { type: number, value: 0.15, description: Standard pressed width gain as a fraction of resting width. }  # Take from adjacent buttons only.
+  xs_inner: { type: length, value: 8, description: Connected inner radius. }  # XS resting.
+  xs_pressed_inner: { type: length, value: 4, description: Connected pressed inner radius. }  # Keep outer ends round.
+  xs_pressed: { type: length, value: 8, description: Standard pressed radius. }  # Press takes precedence.
+  xs_selected: { type: length, value: 12, description: Standard selected radius. }  # Connected selection uses half height.
+  xs_label: { type: length, value: 14, description: Label font size. }  # Medium weight.
+  s_inner: { type: length, value: 8, description: Connected inner radius. }  # S resting.
+  s_pressed_inner: { type: length, value: 4, description: Connected pressed inner radius. }  # Keep outer ends round.
+  s_pressed: { type: length, value: 8, description: Standard pressed radius. }  # Press takes precedence.
+  s_selected: { type: length, value: 12, description: Standard selected radius. }  # Connected selection uses half height.
+  s_label: { type: length, value: 14, description: Label font size. }  # Medium weight.
+  m_inner: { type: length, value: 8, description: Connected inner radius. }  # M resting.
+  m_pressed_inner: { type: length, value: 4, description: Connected pressed inner radius. }  # Keep outer ends round.
+  m_pressed: { type: length, value: 12, description: Standard pressed radius. }  # Press takes precedence.
+  m_selected: { type: length, value: 16, description: Standard selected radius. }  # Connected selection uses half height.
+  m_label: { type: length, value: 16, description: Label font size. }  # Medium weight.
+  l_inner: { type: length, value: 16, description: Connected inner radius. }  # L resting.
+  l_pressed_inner: { type: length, value: 12, description: Connected pressed inner radius. }  # Keep outer ends round.
+  l_pressed: { type: length, value: 16, description: Standard pressed radius. }  # Press takes precedence.
+  l_selected: { type: length, value: 28, description: Standard selected radius. }  # Connected selection uses half height.
+  l_label: { type: length, value: 24, description: Label font size. }  # Medium weight.
+  xl_inner: { type: length, value: 20, description: Connected inner radius. }  # XL resting.
+  xl_pressed_inner: { type: length, value: 16, description: Connected pressed inner radius. }  # Keep outer ends round.
+  xl_pressed: { type: length, value: 16, description: Standard pressed radius. }  # Press takes precedence.
+  xl_selected: { type: length, value: 28, description: Standard selected radius. }  # Connected selection uses half height.
+  xl_label: { type: length, value: 32, description: Label font size. }  # Medium weight.
+properties:  # IDs are independent of translated labels.
+  items:  # Input order is visual order.
+    type: array  # Each item becomes a Button.
+    required: false  # Standalone example below.
+    description: Ordered objects with unique string id, label and optional boolean disabled.  # No nested groups.
+    default:  # Alignment example.
+      - { id: left, label: Left }  # Start.
+      - { id: center, label: Center }  # Middle.
+      - { id: right, label: Right }  # End.
+  variant: { type: enum, enum_values: [standard, connected], required: false, default: standard, description: Separated or joined buttons. }  # Connected replaces segmented.
+  size: { type: enum, enum_values: [xs, s, m, l, xl], required: false, default: s, description: Common size for all buttons. }  # Visual height.
+  selection_mode: { type: enum, enum_values: [none, single, multiple], required: false, default: single, description: Actions only or one or several selected IDs. }  # Independent of appearance.
+  selected_ids: { type: array, required: false, default: [], description: Accepted unique item IDs in selection order. }  # Supply at most one for single.
+  selection_required: { type: boolean, required: false, default: false, description: Reject removal of the last choice. Initialize with a selection. }  # Ignored for actions.
+  disabled: { type: boolean, required: false, default: false, description: Disable the whole group. }  # Preserve selected state.
+  accessible_name: { type: string, required: false, default: Alignment, description: Group purpose. }  # Localized by the caller.
+slots: {}  # Repeat the data model.
+state: {}  # Button owns transient feedback.
+events:  # Caller owns the selection.
+  selected_ids_changed:  # One request per accepted toggle.
+    description: Replace for single, append or remove for multiple.  # Do not mutate inputs.
+    payload:  # Complete next selection.
+      selected_ids: { type: array, required: true, description: Proposed IDs. }  # No duplicates.
+  item_activated:  # Only in action mode.
+    description: Invoke an enabled button.  # Never toggles.
+    payload:  # Stable identity.
+      item_id: { type: string, required: true, description: Activated ID. }  # Independent of label.
+structure:  # Repeated native buttons share the available width equally.
+  id: group  # Adapter boundary.
+  kind: container  # No background.
+  enabled: { op: not, args: [{ ref: properties.disabled }] }  # Applies to all children.
+  layout: { mode: row, width: fill, height: 40, gap: 12 }  # Small standard.
+  children:  # The adapter repeats this template once per item.
+    - id: member  # Bind label, enabled and selected for each item.
+      kind: component  # Reuse Button semantics and tonal states.
+      component: Button  # Stable button per ID.
+      component_properties: { color: tonal, variant: { op: if, args: [{ op: eq, args: [{ ref: properties.selection_mode }, none] }, default, toggle] } }  # Controlled toggles.
+      layout: { width: fill, height: fill }  # Share the available space.
+      style: { corner_radius: 20, background_color: { ref: tokens.secondary_container }, foreground_color: { ref: tokens.on_secondary_container } }  # Small resting shape and ink.
+variants:  # Connected spacing wins over size-specific spacing.
+  - name: size_xs  # XS geometry.
+    description: Set height and standard spacing.  # Logical pixels.
+    priority: 1  # Before connected spacing.
+    when: { op: eq, args: [{ ref: properties.size }, xs] }  # Shared size.
+    overrides: [{ target: group, layout: { height: 32, gap: 18 } }]  # Equal button heights.
+  - name: size_m  # M geometry.
+    description: Set height and standard spacing.  # Logical pixels.
+    priority: 1  # Before connected spacing.
+    when: { op: eq, args: [{ ref: properties.size }, m] }  # Shared size.
+    overrides: [{ target: group, layout: { height: 56, gap: 8 } }]  # Equal button heights.
+  - name: size_l  # L geometry.
+    description: Set height and standard spacing.  # Logical pixels.
+    priority: 1  # Before connected spacing.
+    when: { op: eq, args: [{ ref: properties.size }, l] }  # Shared size.
+    overrides: [{ target: group, layout: { height: 96, gap: 8 } }]  # Equal button heights.
+  - name: size_xl  # XL geometry.
+    description: Set height and standard spacing.  # Logical pixels.
+    priority: 1  # Before connected spacing.
+    when: { op: eq, args: [{ ref: properties.size }, xl] }  # Shared size.
+    overrides: [{ target: group, layout: { height: 136, gap: 8 } }]  # Equal button heights.
+  - name: connected  # Joined controls.
+    description: Keep a narrow seam at every size.  # Selection morphs into a pill.
+    priority: 2  # Override standard gap.
+    when: { op: eq, args: [{ ref: properties.variant }, connected] }  # All sizes.
+    overrides: [{ target: group, layout: { gap: 2 } }]  # Constant seam.
+behavior:  # Normalize disabled and required-selection checks before dispatch.
+  state_management: controlled  # No optimistic writes.
+  interactions:  # Each adapter maps the item ID into the next array.
+    - name: change_selection  # Ignore disabled items and the last required removal.
+      description: Forward the complete next selection.  # Single replaces, multiple toggles.
+      trigger: { type: value_changed, target: group }  # Adapter provides valid IDs.
+      when: { op: ne, args: [{ ref: properties.selection_mode }, none] }  # Toggle only.
+      actions: [{ type: emit_event, event: selected_ids_changed, payload: { selected_ids: { ref: event.value } } }]  # Exactly once.
+    - name: perform_action  # No selection.
+      description: Invoke by ID.  # Pointer or keyboard.
+      trigger: { type: activate, target: group }  # Adapter supplies enabled ID.
+      when: { op: eq, args: [{ ref: properties.selection_mode }, none] }  # Actions only.
+      actions: [{ type: emit_event, event: item_activated, payload: { item_id: { ref: event.value } } }]  # Exactly once.
+animations:  # Apply to the repeated buttons, not the total group width.
+  - { target: member, properties: [layout.width, style.corner_radius], duration_ms: 320, easing: expressive_fast_spatial, respect_reduced_motion: true }  # Width and corner springs.
+  - { target: member, properties: [style.background_color, style.foreground_color], duration_ms: 160, easing: expressive_fast_effects, respect_reduced_motion: true }  # Tonal selection.
+responsive: []  # Fit the host width.
+accessibility:  # Children expose button or toggle semantics.
+  role: group  # Named collection.
+  name: { ref: properties.accessible_name }  # Do not repeat on each item.
+  focusable: false  # Buttons receive focus individually.
+acceptance:  # Test the adapter boundary and the final geometry.
+  behavior:  # Valid normalized requests.
+    - name: switch_choice  # Replace the previous choice.
+      description: Emit the new single selection once.  # Keep input unchanged.
+      given: { properties.selected_ids: { literal: [left] }, properties.selection_required: true }  # Required single.
+      when: [{ trigger: { type: value_changed, target: group }, data: { value: { literal: [center] } } }]  # Choose center.
+      expect: [{ type: event, event: selected_ids_changed, count: 1, payload: { selected_ids: { literal: [center] } } }]  # Complete proposal.
+    - name: add_choice  # Multiple choices.
+      description: Preserve the first selected ID.  # Append new selection.
+      given: { properties.selection_mode: multiple, properties.selected_ids: { literal: [left] } }  # One initial choice.
+      when: [{ trigger: { type: value_changed, target: group }, data: { value: { literal: [left, right] } } }]  # Add right.
+      expect: [{ type: event, event: selected_ids_changed, count: 1, payload: { selected_ids: { literal: [left, right] } } }]  # Both choices.
+  visual:  # Static geometry after settling.
+    - name: connected_large  # Size and variant must compose.
+      description: Check connected spacing at large size.  # Shared height.
+      viewport: { width: 640, height: 180 }  # Desktop.
+      given: { properties.variant: connected, properties.size: l }  # Joined.
+      expect:  # No container border.
+        - { target: group, path: layout.height, equals: 96 }  # Large.
+        - { target: group, path: layout.gap, equals: 2 }  # Narrow gap.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Rounding.

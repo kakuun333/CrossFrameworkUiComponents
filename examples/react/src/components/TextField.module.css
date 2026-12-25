@@ -1,0 +1,114 @@
+.field {
+  --surface: transparent;
+  --edge: var(--color-outline);
+  --stroke: 1px;
+  --label-top: -8px;
+  position: relative;
+  width: var(--text-field-width, 280px);
+  max-width: 100%;
+  color: var(--color-on-surface-variant);
+  font: 400 12px/16px Roboto, Inter, sans-serif;
+  letter-spacing: 0.4px;
+}
+
+.field input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 56px;
+  padding: 0 calc(16px - var(--stroke));
+  border: var(--stroke) solid transparent;
+  border-radius: 4px;
+  outline: none;
+  background: var(--surface);
+  color: var(--color-on-surface);
+  font: 400 16px/24px Roboto, Inter, sans-serif;
+  letter-spacing: 0.5px;
+}
+
+.field input:not(:focus)::placeholder {
+  color: transparent;
+}
+
+.field label {
+  position: absolute;
+  left: 12px;
+  top: 16px;
+  max-width: calc(100% - 24px);
+  padding: 0 4px;
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 16px;
+  line-height: 24px;
+  letter-spacing: 0.5px;
+  transition: top 150ms ease-in-out, font-size 150ms ease-in-out, line-height 150ms ease-in-out;
+}
+
+.field input:focus + label,
+.field label[data-floating="true"] {
+  top: var(--label-top);
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.4px;
+}
+
+.message {
+  margin: 4px 16px 0;
+  overflow-wrap: anywhere;
+}
+
+.field[data-variant="filled"] {
+  --surface: var(--color-surface-container-highest);
+  --edge: var(--color-on-surface-variant);
+  --label-top: 8px;
+}
+
+.field[data-variant="filled"] input {
+  padding: 24px 16px 8px;
+  border: 0;
+  border-radius: 4px 4px 0 0;
+  box-shadow: inset 0 calc(-1 * var(--stroke)) var(--edge);
+}
+
+.field fieldset {
+  position: absolute;
+  pointer-events: none;
+  inset: -1px 0 auto;
+  height: 57px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 calc(12px - var(--stroke));
+  border: var(--stroke) solid var(--edge);
+  border-radius: 4px;
+}
+
+.field legend {
+  width: 0;
+  height: 2px;
+  padding: 0;
+  max-width: 100%;
+  visibility: hidden;
+  white-space: nowrap;
+  overflow: hidden;
+  font: inherit;
+}
+
+.field input:focus ~ fieldset legend:not(:empty),
+.field label[data-floating="true"] + fieldset legend:not(:empty) {
+  width: auto;
+  padding: 0 4px;
+}
+
+.field:has(input:enabled:where(:hover)) { --edge: var(--color-on-surface); }
+.field:has(input:focus) { --stroke: 2px; --edge: var(--color-primary); }
+.field input:focus + label { color: var(--color-primary); }
+.field:has(input[aria-invalid="true"]) { --edge: var(--color-error); }
+.field input[aria-invalid="true"] ~ * { color: var(--color-error); }
+.field[data-disabled="true"] { opacity: 0.38; }
+.field input:disabled { cursor: not-allowed; }
+
+@media (prefers-reduced-motion: reduce) {
+  .field label { transition: none; }
+}

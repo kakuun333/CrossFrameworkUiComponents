@@ -1,0 +1,96 @@
+@import './motion.css';
+
+.surface {
+  display: flex;
+  scale: 1;
+  opacity: 1;
+  transform-origin: center;
+  transition: scale var(--motion-fast-spatial), opacity var(--motion-fast-effects);
+  position: fixed;
+  z-index: 2;
+  inset-inline: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  margin-inline: auto;
+  box-sizing: border-box;
+  max-width: 600px;
+  min-height: 48px;
+  padding-inline: 16px 8px;
+  align-items: center;
+  border-radius: 4px;
+  background: var(--color-inverse-surface);
+  color: var(--color-inverse-on-surface);
+  box-shadow: 0 4px 8px #0003;
+  font: 400 14px/20px Inter, sans-serif;
+}
+
+.surface[inert] { scale: .8; opacity: 0; pointer-events: none; }
+@starting-style {
+  .surface { scale: .8; opacity: 0; }
+}
+.surface:not(:has(button)) { pointer-events: none; }
+
+.message {
+  flex: 1;
+  min-width: 0;
+  margin-block: 14px;
+  margin-inline-end: 8px;
+  overflow-wrap: anywhere;
+}
+
+.surface button {
+  position: relative;
+  overflow: hidden;
+  transition: background-color var(--motion-fast-effects);
+  border: 0;
+  border-radius: 20px;
+  min-height: 40px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.surface button i {
+  position: absolute;
+  pointer-events: none;
+  width: max(240%, 114px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .surface, .surface button { transition: none; }
+  .surface button i { display: none; }
+}
+
+.surface button:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.surface button:active { background: color-mix(in srgb, currentColor 12%, transparent); }
+.surface button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+
+.surface .action {
+  padding: 0 12px;
+  min-width: 48px;
+  max-width: 50%;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  color: var(--color-inverse-primary);
+}
+
+.dismiss {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  padding: 0;
+}
+
+.dismiss::before {
+  content: '';
+  width: 24px;
+  height: 24px;
+  background: currentColor;
+  mask: url('../../../../skills/cross-framework-ui-components/assets/icons/close.svg') center / contain no-repeat;
+}

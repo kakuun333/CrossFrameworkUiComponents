@@ -1,0 +1,37 @@
+@import './motion.css';
+
+.anchor {
+  position: relative;
+  width: 280px;
+  max-width: 100%;
+  --text-field-width: 100%;
+}
+
+.anchor input[role="combobox"] { padding-inline-end: 48px; }
+.anchor input[readonly]:enabled { cursor: pointer; user-select: none; }
+.anchor label { max-width: calc(100% - 60px); }
+.arrow {
+  position: absolute;
+  inset: 4px 0 auto auto;
+  width: 48px;
+  height: 48px;
+  border: none;
+  background: transparent;
+  color: var(--color-on-surface-variant);
+  cursor: pointer;
+}
+.arrow:disabled { cursor: not-allowed; opacity: .38; }
+.arrow::before {
+  content: '';
+  display: block;
+  width: 24px;
+  height: 24px;
+  margin: auto;
+  mask: url('../../../../skills/cross-framework-ui-components/assets/icons/arrow-drop-down.svg') center / contain no-repeat;
+  background: currentColor;
+  transition: rotate var(--motion-fast-spatial);
+}
+.arrow[aria-expanded="true"]::before { rotate: 180deg; }
+@media (prefers-reduced-motion: reduce) {
+  .arrow::before { transition: none; }
+}

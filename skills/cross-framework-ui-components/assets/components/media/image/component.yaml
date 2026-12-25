@@ -1,0 +1,112 @@
+# Display one image from a caller-supplied asset or the bundled example.
+schema_version: "1.3.0"  # Use the component DSL version.
+component:  # Public identity for registry lookup.
+  name: Image  # Reference this name from a component node.
+  version: "1.0.0"  # Version the component independently.
+  category: media  # Match the parent folder.
+  description: Displays an image with configurable dimensions, fit, rounded corners and alternative text.  # Search summary.
+  tags: [image, picture, photo]  # Include common search terms.
+
+tokens: {}  # Expose dimensions directly to the caller.
+properties:  # Each instance can supply its own image and geometry.
+  source:  # Resolve relative paths from the contract declaring the value.
+    type: asset  # Accept a resource key or local image path.
+    required: false  # Allow a standalone preview.
+    default: "@/icons/no-image.svg"  # Show the shared placeholder when no source is supplied.
+    description: Image asset to display.  # Identify the public source.
+  alt_text:  # Supply a text equivalent for assistive technology.
+    type: string  # Use a localized description.
+    required: false  # Describe the example by default.
+    default: No image available  # Describe the placeholder.
+    description: Describe the image or leave empty for decorative content.  # Accessibility contract.
+  width:  # Reserve horizontal space before decoding.
+    type: length  # Use logical pixels.
+    required: false  # Callers may override the frame width.
+    default: 400  # Default frame width.
+    description: Outer width in logical pixels.  # Include the clipping boundary.
+  height:  # Reserve vertical space before decoding.
+    type: length  # Use logical pixels.
+    required: false  # Callers may override the frame height.
+    default: 300  # Keep the default frame at 4:3.
+    description: Outer height in logical pixels.  # Include the clipping boundary.
+  fit:  # Control how the bitmap occupies its frame.
+    type: enum  # Support the portable fit modes.
+    enum_values: [contain, cover, stretch, center]  # Use centered alignment.
+    required: false  # Preserve the full image by default.
+    default: contain  # Scale uniformly inside the frame.
+    description: Contain the image, crop to cover, stretch or center at intrinsic size.  # Scaling rules.
+  corner_radius:  # Clip the image at the frame corners.
+    type: length  # Use one nonnegative radius.
+    required: false  # Square corners need no override.
+    default: 0  # Preserve all pixels by default.
+    description: Uniform corner radius in logical pixels.  # Applied after fitting.
+
+slots: {}  # Image is a leaf.
+state: {}  # All inputs belong to the caller.
+events: {}  # Display only.
+structure:  # Bind the portable image primitive directly.
+  id: picture  # Stable target for overrides and acceptance checks.
+  kind: image  # Render the source as image content.
+  asset: { ref: properties.source }  # Resolve the current asset.
+  layout:  # Reserve the requested bounds.
+    width: { ref: properties.width }  # Outer logical width.
+    height: { ref: properties.height }  # Outer logical height.
+    overflow: clip  # Clip excess pixels in cover and center modes.
+  style:  # Apply fit and clipping to the same frame.
+    background_fit: contain  # Show the entire source unless overridden.
+    corner_radius: { ref: properties.corner_radius }  # Match caller geometry.
+
+variants:  # The schema uses literal fit modes, selected by the public enum.
+  - name: cover  # Scale uniformly until the frame is filled.
+    description: Crop excess pixels equally on opposing sides.  # Anchor at the center.
+    when: { op: eq, args: [{ ref: properties.fit }, cover] }  # Match cover only.
+    priority: 10  # Modes are mutually exclusive.
+    overrides:  # Keep the requested dimensions.
+      - { target: picture, style: { background_fit: cover } }  # Crop to fill.
+  - name: stretch  # Resize each axis independently.
+    description: Fit the full source to the exact frame size.  # Allow distortion.
+    when: { op: eq, args: [{ ref: properties.fit }, stretch] }  # Match stretch only.
+    priority: 10  # Modes are mutually exclusive.
+    overrides:  # Preserve the frame.
+      - { target: picture, style: { background_fit: stretch } }  # Scale both axes.
+  - name: center  # Preserve intrinsic dimensions.
+    description: Center the original image inside the frame.  # Clip any overflow.
+    when: { op: eq, args: [{ ref: properties.fit }, center] }  # Match center only.
+    priority: 10  # Modes are mutually exclusive.
+    overrides:  # Preserve the frame.
+      - { target: picture, style: { background_fit: center } }  # Disable scaling.
+
+behavior:  # Passive content.
+  state_management: stateless  # No internal state.
+  interactions: []  # Leave input handling to the parent.
+animations: []  # Apply source changes immediately.
+responsive: []  # The caller chooses the size.
+accessibility:  # Expose the image once.
+  role: image  # Announce meaningful images.
+  name: { ref: properties.alt_text }  # Use the supplied description.
+  hidden: { op: eq, args: [{ ref: properties.alt_text }, ""] }  # Skip decorative images.
+  focusable: false  # Avoid an extra tab stop.
+
+acceptance:  # Exercise bindings and fitting independently.
+  behavior:  # Verify source replacement without input events.
+    - name: custom_source  # The host supplies an asset key.
+      description: Display the caller's asset.  # Verify the binding.
+      given: { properties.source: account_photo }  # Resource supplied by the host.
+      when: []  # No interaction required.
+      expect:  # Inspect the resolved source.
+        - { type: node, target: picture, path: asset, equals: account_photo }  # Match the key.
+  visual:  # Exercise a rectangular crop of the square icon.
+    - name: rounded_crop  # Center the icon in a rounded frame.
+      description: Crop the icon to cover a wide frame.  # Preserve aspect ratio.
+      viewport: { width: 320, height: 240 }  # Logical viewport.
+      given:  # Supply custom instance geometry.
+        properties.width: 160  # Horizontal bounds.
+        properties.height: 120  # Vertical bounds.
+        properties.fit: cover  # Crop the top and bottom.
+        properties.corner_radius: 12  # Clip each corner.
+      expect:  # Inspect resolved appearance.
+        - { target: picture, path: layout.width, equals: 160 }  # Check width.
+        - { target: picture, path: layout.height, equals: 120 }  # Check height.
+        - { target: picture, path: style.background_fit, equals: cover }  # Check fit.
+        - { target: picture, path: style.corner_radius, equals: 12 }  # Check radius.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rasterization rounding.

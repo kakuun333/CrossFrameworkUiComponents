@@ -1,0 +1,122 @@
+# Material 3 time picker. Hosts can stage changes in a dialog before accepting them.
+schema_version: "1.3.0"  # Portable DSL.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Shared color roles.
+theme: "@/styles/themes/light.yaml"  # Preview default.
+component:  # Registry entry.
+  name: TimePicker  # Public component.
+  description: Select hours and minutes with scroll fields, a clock dial or numeric input.  # Library summary.
+  version: "1.0.0"  # Initial contract.
+  category: inputs  # Time of day.
+  tags: [time, picker, clock, dial, scroll]  # Search terms.
+tokens:  # Theme roles and geometry.
+  primary: { type: color, value: $color_primary, description: Clock hand and focus outline. }  # Selection.
+  on_primary: { type: color, value: $color_on_primary, description: Selected dial number. }  # Contrast on hand.
+  surface: { type: color, value: $color_surface_container_highest, description: Dial and inactive fields. }  # Tonal fill.
+  ink: { type: color, value: $color_on_surface, description: Clock numbers. }  # Default text.
+  active: { type: color, value: $color_primary_container, description: Active unit. }  # Selected field.
+  on_active: { type: color, value: $color_on_primary_container, description: Active unit text. }  # Selected value.
+  period: { type: color, value: $color_tertiary_container, description: AM or PM selection. }  # Half day.
+  on_period: { type: color, value: $color_on_tertiary_container, description: Selected period text. }  # Contrast on period.
+  diameter: { type: length, value: 256, description: Preferred clock diameter. }  # Scale down in narrow hosts.
+  selector: { type: length, value: 48, description: Hand endpoint diameter. }  # Touch target.
+properties:  # Keep a single time representation in all modes.
+  hour: { type: integer, default: 9, required: false, description: Hour from 0 through 23 in either format. }  # Midnight is zero.
+  minute: { type: integer, default: 30, required: false, description: Minute from 0 through 59. }  # No seconds.
+  variant: { type: enum, enum_values: [scroll, dial, input], default: scroll, required: false, description: Use scroll inline and dial in a dialog. Both can switch to input. }  # Initial mode.
+  format: { type: enum, enum_values: [twelve_hour, twenty_four_hour], default: twelve_hour, required: false, description: Show AM and PM or a full day. }  # Display only.
+  orientation: { type: enum, enum_values: [vertical, horizontal], default: vertical, required: false, description: Place the clock below or beside the fields when space permits. }  # Stack on narrow screens.
+  disabled: { type: boolean, default: false, required: false, description: Block edits and mode changes. }  # Apply to every control.
+  accessible_name: { type: string, default: Select time, required: false, description: Name of the time selection group. }  # Identify its purpose.
+slots: {}  # Place in a list, sheet or dialog.
+state: {}  # The adapter owns the active unit, editor draft and gesture.
+events:  # Propose a complete time.
+  time_changed:  # Host accepts or stages a draft.
+    description: Request a new valid time in 24-hour form.  # Suppress invalid and unchanged values.
+    payload:  # Time of day.
+      hour: { type: integer, required: true, description: Hour from 0 to 23. }  # Include the selected period.
+      minute: { type: integer, required: true, description: Minute from 0 to 59. }  # Whole minutes.
+structure:  # The adapter projects this value into the chosen presentation.
+  id: picker  # Normalized edit target.
+  kind: container  # Group the controls.
+  enabled: &enabled { op: not, args: [{ ref: properties.disabled }] }  # Inherit disabled state.
+  layout: { mode: column, align: center, gap: 12 }  # Inline by default.
+  children:  # Map the hour wheel to 1 through 12 and a period for twelve_hour.
+    - id: hours  # Hour wheel.
+      kind: component  # Reuse the standard field.
+      component: ScrollField  # First unit.
+      component_properties: { value: { ref: properties.hour }, maximum: 23, looping: true, min_digits: 2, accessible_name: Hours, disabled: { ref: properties.disabled } }  # Canonical range.
+    - id: minutes  # Minute wheel.
+      kind: component  # Reuse snapping and numeric editing.
+      component: ScrollField  # Second unit.
+      component_properties: { value: { ref: properties.minute }, maximum: 59, looping: true, min_digits: 2, accessible_name: Minutes, disabled: { ref: properties.disabled } }  # Independent wrap.
+    - id: face  # Clock labels crossfade between units.
+      kind: container  # Outer hours 12 and 1 through 11. Inner hours 00 and 13 through 23.
+      visible: { op: eq, args: [{ ref: properties.variant }, dial] }  # Hide during keyboard entry.
+      layout: { mode: column, width: 256, height: 256 }  # Circular hit test.
+      style: { background_color: { ref: tokens.surface }, corner_radius: 128, opacity: 1 }  # Clock face.
+      children:  # Rotate around the center using the shortest arc.
+        - id: hand  # Follow the pointer directly during dragging.
+          kind: container  # Tap minutes in steps of five and drag by one.
+          layout: { mode: column, width: 48, height: 48 }  # Selector.
+          style: { background_color: { ref: tokens.primary }, corner_radius: 24, rotation_degrees: 0 }  # Selected value.
+variants: []  # Native adapters switch the active editor without changing the time.
+behavior:  # Validate partial input before proposing a time.
+  state_management: controlled  # Retain the supplied time until accepted.
+  interactions:  # Normalize changes from all controls.
+    - name: select_hour  # Commit the hour.
+      description: Propose the changed hour with the other unit preserved.  # Normalize the period first.
+      trigger: { type: value_changed, target: hours }  # Adapter supplies a valid integer.
+      when:  # Ignore unchanged or out-of-range proposals.
+        op: and  # All conditions must hold.
+        args:  # Native editors supply integers.
+          - *enabled  # No interaction while disabled.
+          - { op: gte, args: [{ ref: event.value }, 0] }  # Inclusive minimum.
+          - { op: lte, args: [{ ref: event.value }, 23] }  # Inclusive maximum.
+          - { op: ne, args: [{ ref: event.value }, { ref: properties.hour }] }  # Suppress duplicates.
+      actions: [{ type: emit_event, event: time_changed, payload: { hour: { ref: event.value }, minute: { ref: properties.minute } } }]  # Always use 24-hour time.
+    - name: select_minute  # Commit the minute.
+      description: Propose the changed minute with the other unit preserved.  # Normalize the period first.
+      trigger: { type: value_changed, target: minutes }  # Adapter supplies a valid integer.
+      when:  # Ignore unchanged or out-of-range proposals.
+        op: and  # All conditions must hold.
+        args:  # Native editors supply integers.
+          - *enabled  # No interaction while disabled.
+          - { op: gte, args: [{ ref: event.value }, 0] }  # Inclusive minimum.
+          - { op: lte, args: [{ ref: event.value }, 59] }  # Inclusive maximum.
+          - { op: ne, args: [{ ref: event.value }, { ref: properties.minute }] }  # Suppress duplicates.
+      actions: [{ type: emit_event, event: time_changed, payload: { hour: { ref: properties.hour }, minute: { ref: event.value } } }]  # Always use 24-hour time.
+animations:  # Advance after the hour hand settles and a 100 ms pause.
+  - { target: hand, properties: [style.rotation_degrees], duration_ms: 400, easing: expressive_spatial, respect_reduced_motion: true }  # Default Spatial on taps.
+  - { target: face, properties: [style.opacity], duration_ms: 200, easing: expressive_effects, respect_reduced_motion: true }  # Default Effects for labels.
+responsive: []  # Stack when the host cannot fit the clock beside the fields.
+accessibility: { role: group, name: { ref: properties.accessible_name }, disabled: { ref: properties.disabled }, focusable: false }  # Focus individual controls.
+acceptance:  # Validate normalized proposals.
+  behavior:  # Include period boundaries.
+    - name: midnight  # Twelve AM.
+      description: Preserve minutes when switching from noon to midnight.  # No display strings.
+      given: { properties.hour: 12, properties.minute: 5 }  # Noon plus five minutes.
+      when: [{ trigger: { type: value_changed, target: hours }, data: { value: 0 } }]  # Select AM.
+      expect:  # Propose without mutating.
+        - { type: event, event: time_changed, count: 1, payload: { hour: 0, minute: 5 } }  # Full time.
+        - { type: value, ref: properties.hour, equals: 12 }  # Host owns the value.
+    - name: invalid  # Reject edits beyond the last minute of the day.
+      description: Reject 24 as an hour and 60 as a minute.  # No rollover during numeric input.
+      given: { properties.variant: input }  # Direct entry.
+      when:  # Two invalid edits.
+        - { trigger: { type: value_changed, target: hours }, data: { value: 24 } }  # Beyond 23.
+        - { trigger: { type: value_changed, target: minutes }, data: { value: 60 } }  # Beyond 59.
+      expect: [{ type: event, event: time_changed, count: 0 }]  # Keep the last valid pair.
+    - name: disabled  # Ignore normalized input.
+      description: Block an edit while disabled.  # No change.
+      given: { properties.disabled: true }  # Inactive.
+      when: [{ trigger: { type: value_changed, target: minutes }, data: { value: 59 } }]  # Attempt to edit.
+      expect: [{ type: event, event: time_changed, count: 0 }]  # No notification.
+  visual:  # Check clock geometry.
+    - name: clock  # Portrait.
+      description: Show a round dial and selector.  # Mobile width.
+      viewport: { width: 360, height: 640 }  # Logical pixels.
+      given: { properties.variant: dial }  # Modal content.
+      expect:  # Theme-independent geometry.
+        - { target: face, path: layout.width, equals: 256 }  # Dial.
+        - { target: hand, path: style.corner_radius, equals: 24 }  # Selector.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Rasterization allowance.

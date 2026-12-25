@@ -1,0 +1,53 @@
+.field {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 96px;
+  height: 120px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--color-surface-container-lowest);
+  font: 500 57px/1 Inter, sans-serif;
+  font-variant-numeric: tabular-nums;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.field[data-size="medium"] { width: 128px; }
+.field[data-size="large"] { width: 160px; }
+.field[data-disabled="true"] { opacity: .38; }
+.field:focus-within { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.field span { position: absolute; color: var(--color-outline); pointer-events: none; }
+.field span[data-active="true"], .field[data-disabled="true"] span { color: var(--color-on-surface); }
+
+.field input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--color-primary);
+  text-align: center;
+  font: inherit;
+}
+
+.field input:read-write {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.field input:read-only {
+  touch-action: none;
+  cursor: ns-resize;
+  color: transparent;
+  caret-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.field input:read-only::selection { background: transparent; }
+.field input:disabled { cursor: default; touch-action: auto; }

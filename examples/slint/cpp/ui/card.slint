@@ -1,0 +1,43 @@
+import { Theme } from "theme.slint";
+
+export enum CardVariant { elevated, filled, outlined }
+
+export component Card inherits Rectangle {
+    in property <CardVariant> variant: elevated;
+    in property <color> background-color: variant == CardVariant.filled ? Theme.surface-container-highest
+        : variant == CardVariant.outlined ? Theme.surface : Theme.surface-container-low;
+    in property <image> background-image;
+    in property <length> corner-radius: 12px;
+    in property <length> inset: 16px;
+    in property <length> gap: 12px;
+
+    accessible-role: groupbox;
+    background: root.background-color;
+    border-radius: root.corner-radius;
+    drop-shadow-color: variant == CardVariant.elevated ? #00000033 : transparent;
+    drop-shadow-offset-y: 1px;
+    drop-shadow-blur: variant == CardVariant.elevated ? 3px : 0px;
+    clip: true;
+    vertical-stretch: 0;
+    height: body.preferred-height;
+
+    if root.background-image.width > 0: Image {
+        width: 100%;
+        height: 100%;
+        source: root.background-image;
+        image-fit: cover;
+        accessible-role: none;
+    }
+    body := VerticalLayout {
+        padding: root.inset;
+        spacing: root.gap;
+        alignment: start;
+        @children
+    }
+    if root.variant == CardVariant.outlined: Rectangle {
+        border-radius: root.corner-radius;
+        border-width: 1px;
+        border-color: Theme.outline-variant;
+        accessible-role: none;
+    }
+}

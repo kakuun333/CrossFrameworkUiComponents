@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Component preview</title>
+  <link rel="stylesheet" href="./preview.css">
+  <script type="module" src="./preview.js"></script>
+</head>
+<body>
+  <header>
+    <span class="mark" aria-hidden="true"></span>
+    <h1>Component preview</h1>
+    <span id="name"></span>
+    <span role="status" id="status">Connecting</span>
+  </header>
+  <pre id="error" role="alert" hidden></pre>
+  <main>
+    <section id="canvas" aria-label="Preview canvas">
+      <div id="viewport"><div id="stage"></div></div>
+      <div id="tools">
+        <button id="minus" aria-label="Zoom out">−</button>
+        <button id="zoom" title="Reset zoom">100%</button>
+        <button id="plus" aria-label="Zoom in">+</button>
+        <select id="theme" aria-label="Color theme">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </div>
+    </section>
+    <aside>
+      <section>
+        <div class="heading"><h2>Properties</h2><button id="reset">Reset</button></div>
+        <div id="properties"></div>
+      </section>
+      <section>
+        <div class="heading"><h2>Events</h2><button id="clear" disabled>Clear</button></div>
+        <ol id="events" aria-live="polite"></ol>
+        <p>Interact with the component to see emitted events.</p>
+      </section>
+    </aside>
+  </main>
+</body>
+</html>

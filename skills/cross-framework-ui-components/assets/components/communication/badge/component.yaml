@@ -1,0 +1,91 @@
+# Material 3 badge. The navigation item supplies positioning and accessible context.
+schema_version: "1.3.0"  # Portable DSL.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Shared Material color roles.
+theme: "@/styles/themes/light.yaml"  # Allow host theme overrides.
+component:  # Registry metadata.
+  name: Badge  # Public component.
+  description: A small status dot or a large badge with a short label or count.  # Library summary.
+  version: "1.0.0"  # Initial contract.
+  category: communication  # Non-interactive status.
+  tags: [badge, notification, count, dot]  # Search terms.
+
+tokens:  # Use paired colors in both themes.
+  container: { type: color, value: $color_error, description: Badge fill. }  # Both variants.
+  ink: { type: color, value: $color_on_error, description: Label color. }  # Large only.
+  small_size: { type: length, value: 6, description: Dot diameter. }  # Circular.
+  large_size: { type: length, value: 16, description: Height and minimum width. }  # Grow with content.
+
+properties:  # The host omits the badge entirely when there is no status.
+  variant: { type: enum, enum_values: [small, large], required: false, default: small, description: Choose a dot or a labeled badge. }  # Small ignores label.
+  label:  # Normalize before layout. Use 999+ for counts above 999 and a dot for empty or oversized text.
+    type: string  # Preserve short text and numeric labels.
+    required: false  # No label is needed for small.
+    default: "8"  # Single-digit preview when switching to large.
+    description: Up to four characters including the plus sign.  # Keep the full meaning on the host.
+slots: {}  # Text only.
+state: {}  # No local state.
+events: {}  # The anchor receives activation.
+
+structure:  # Small is the base appearance.
+  id: badge  # Overlay on the upper trailing edge of the icon.
+  kind: container  # Size independently of the hit target.
+  layout: { mode: row, width: { ref: tokens.small_size }, height: { ref: tokens.small_size }, align: center, justify: center }  # Center the optional label.
+  style: { background_color: { ref: tokens.container }, corner_radius: 3 }  # Small circle.
+  children:  # Keep label out of small layout.
+    - id: label  # Large foreground.
+      kind: text  # Single line.
+      visible: false  # Only large reveals the text.
+      text: { ref: properties.label }  # Normalized by the adapter.
+      style:  # Material label small.
+        typography: { font_family: Inter, font_size: 11, font_weight: 500, line_height: 16, letter_spacing: 0.5, color: { ref: tokens.ink }, wrap: false }  # Center within the pill.
+variants:  # Keep the dot when the label is empty.
+  - name: large  # Expand horizontally with the label.
+    description: Center the label with four pixels of padding on each side.  # Fully rounded ends.
+    priority: 10  # Override the dot dimensions.
+    when: { op: and, args: [{ op: eq, args: [{ ref: properties.variant }, large] }, { op: ne, args: [{ ref: properties.label }, ""] }] }  # Require content.
+    overrides:  # One surface and one label.
+      - target: badge  # Pill container.
+        layout: { width: auto, min_width: { ref: tokens.large_size }, height: { ref: tokens.large_size }, padding: { top: 0, right: 4, bottom: 0, left: 4 } }  # Intrinsic width.
+        style: { corner_radius: 8 }  # Half of the height.
+      - { target: label, visible: true }  # Reveal the label.
+behavior:  # Never intercept navigation.
+  state_management: stateless  # Read-only inputs.
+  interactions: []  # No independent actions.
+animations: []  # Follow the host icon immediately.
+responsive: []  # Same size at all viewports.
+accessibility: { role: none, hidden: true, focusable: false }  # Describe the status once on the owning item.
+acceptance:  # Check both variants and the content limit.
+  behavior:  # No input is required.
+    - name: ignore_small_label  # Prevent stray text.
+      description: Small hides the label even when supplied.  # Dot only.
+      given: { properties.variant: small, properties.label: "8" }  # Default.
+      when: []  # Initial render.
+      expect: [{ type: node, target: label, path: visible, equals: false }]  # No text.
+  visual:  # Measure logical pixels.
+    - name: small  # Navigation status.
+      description: A six-pixel dot.  # No padding.
+      viewport: { width: 320, height: 180 }  # Standard fixture.
+      given: { properties.variant: small }  # Dot.
+      expect:  # Square bounds.
+        - { target: badge, path: layout.width, equals: 6 }  # Diameter.
+        - { target: badge, path: layout.height, equals: 6 }  # Diameter.
+        - { target: badge, path: style.background_color, equals: { ref: tokens.container } }  # Themed fill.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rounding.
+    - name: large  # Single digit.
+      description: Center a count in the minimum size.  # Round.
+      viewport: { width: 320, height: 180 }  # Standard fixture.
+      given: { properties.variant: large, properties.label: "8" }  # Single digit.
+      expect:  # Minimum bounds.
+        - { target: badge, path: layout.min_width, equals: 16 }  # Grow for more digits.
+        - { target: badge, path: layout.height, equals: 16 }  # Fixed height.
+        - { target: label, path: visible, equals: true }  # Display count.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rounding.
+    - name: max_characters  # Four characters including the suffix.
+      description: Show 999+ in a single rounded pill.  # No wrapping.
+      viewport: { width: 320, height: 180 }  # Standard fixture.
+      given: { properties.variant: large, properties.label: "999+" }  # Maximum label.
+      expect:  # Retain all characters.
+        - { target: badge, path: layout.width, equals: auto }  # Adapt to the font.
+        - { target: badge, path: layout.height, equals: 16 }  # Keep one line.
+        - { target: label, path: text, equals: "999+" }  # Include plus.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rounding.

@@ -1,0 +1,139 @@
+# Material 3 side navigation. The host owns the current route and rail width mode.
+schema_version: "1.3.0"  # Portable component DSL.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Shared color roles.
+theme: "@/styles/themes/light.yaml"  # Host can switch to dark.
+component:  # Registry entry.
+  name: NavigationRail  # Public reference.
+  description: A collapsible side rail for switching between primary destinations.  # Library summary.
+  version: "1.1.0"  # Optional destination badges.
+  category: navigation  # App navigation.
+  tags: [navigation, rail, menu]  # Search terms.
+
+tokens:  # The destination adapter uses the same roles in either layout.
+  primary: { type: color, value: $color_primary, description: Keyboard focus ring. }  # Keyboard only.
+  surface: { type: color, value: $color_surface, description: Rail background. }  # Match the host.
+  active: { type: color, value: $color_secondary_container, description: Current destination pill. }  # Selected fill.
+  active_ink: { type: color, value: $color_on_secondary_container, description: Icon on the pill. }  # Selected foreground.
+  ink: { type: color, value: $color_on_surface, description: Selected caption and disabled content. }  # Surface contrast.
+  inactive: { type: color, value: $color_on_surface_variant, description: Other icons and captions. }  # Idle foreground.
+  icon_size: { type: length, value: 24, description: Destination and menu icon size. }  # Square.
+  pill_width: { type: length, value: 56, description: Collapsed indicator width. }  # Center on the icon.
+  pill_height: { type: length, value: 32, description: Collapsed indicator height. }  # Caption sits four pixels below.
+  item_height: { type: length, value: 56, description: Minimum target height. }  # Expanded pill fills the row.
+  collapsed_width: { type: length, value: 96, description: Width with labels below icons. }  # Default.
+  expanded_width: { type: length, value: 220, description: Width with labels beside icons. }  # Inline labels.
+
+properties:  # Supply unique stable IDs and a matching selected_id.
+  destinations:  # The adapter creates one button per entry in order.
+    type: array  # Optional badge uses Badge variant and label plus a description for the button.
+    required: false  # Standalone examples use this list.
+    description: Ordered destinations with unique string id, label, icon asset and optional disabled flag and badge.  # Use three to seven in collapsed mode.
+    default:  # Example Project destinations.
+      - { id: home, label: Home, icon: "@/icons/home.svg", badge: { variant: small, description: New activity } }  # Status dot.
+      - { id: profile, label: Profile, icon: "@/icons/person.svg", badge: { variant: large, label: "8", description: 8 notifications } }  # Single count.
+      - { id: audio, label: Audio, icon: "@/icons/volume.svg", badge: { variant: large, label: "999+", description: Over 999 notifications } }  # Four characters.
+      - { id: demos, label: Demos, icon: "@/icons/widgets.svg" }  # Component gallery.
+      - { id: more, label: More, icon: "@/icons/options-horizontal.svg", disabled: true }  # Skip in the tab order.
+  selected_id: { type: string, required: false, default: home, description: Current destination ID. }  # Only the host commits changes.
+  expanded: { type: boolean, required: false, default: false, description: Display labels beside icons. }  # Keep selection during resize.
+  accessible_name: { type: string, required: false, default: Main navigation, description: Navigation landmark name. }  # Distinguish multiple rails.
+slots: {}  # Destination content comes from the array.
+state: {}  # Native buttons handle transient hover, press and focus.
+events:  # Neither request changes the other property.
+  selected_id_changed:  # Activation of a different enabled destination.
+    description: Request a new destination by ID.  # The host may reject navigation.
+    payload:  # Stable identity even if the order changes.
+      selected_id: { type: string, required: true, description: Requested ID. }  # Route key.
+  expanded_changed:  # Menu button activation.
+    description: Request the opposite expansion state.  # The host determines available space.
+    payload:  # Proposed mode.
+      expanded: { type: boolean, required: true, description: Requested expansion state. }  # True for inline labels.
+
+structure:  # Place at the leading edge of the application.
+  id: rail  # Animated surface.
+  kind: container  # Vertical stack.
+  layout: { mode: column, width: { ref: tokens.collapsed_width }, height: fill, padding: { top: 12, right: 0, bottom: 12, left: 0 }, gap: 24 }  # Reserve space below the menu.
+  style: { background_color: { ref: tokens.surface } }  # Theme surface.
+  children:  # Tab visits the menu then each enabled destination.
+    - id: menu  # Toggle expansion.
+      kind: container  # Keep its position stable.
+      layout: { mode: column, width: 48, height: 48, align: center, justify: center, margin: { top: 0, right: 0, bottom: 0, left: 24 } }  # Center at x=48.
+      style: { cursor: pointer, corner_radius: 24 }  # Circular state layer.
+      accessibility: { role: button, focusable: true, name: { op: if, args: [{ ref: properties.expanded }, Collapse navigation, Expand navigation] } }  # Describe the action.
+      children:  # Decorative glyph.
+        - id: menu_icon  # Three horizontal lines.
+          kind: icon  # Tint the shared mask.
+          asset: "@/icons/menu.svg"  # Standard icon library.
+          layout: { width: { ref: tokens.icon_size }, height: { ref: tokens.icon_size } }  # Centered.
+          style: { foreground_color: { ref: tokens.inactive } }  # Match inactive items.
+          accessibility: { role: none, hidden: true }  # Menu supplies the name.
+    - id: items  # Native list adapter binds properties.destinations and properties.selected_id.
+      kind: container  # Emit value_changed with the enabled button's ID on activation.
+      layout: { mode: column, width: fill, gap: 4, shrink: 1, min_height: 0, overflow: scroll }  # Keep the menu reachable in short viewports.
+      style: { foreground_color: { ref: tokens.inactive } }  # Selected items use the active pill and active_ink.
+variants:  # Keep icons centered above captions when collapsed.
+  - name: expanded  # Place captions inline in a full-height pill with 12px outer margins.
+    description: Move each caption next to its icon.  # Inline destinations.
+    priority: 10  # The items close the vertical gap as their indicators grow.
+    when: { ref: properties.expanded }  # Host accepted expansion.
+    overrides:  # Leave the content area beside the rail.
+      - { target: rail, layout: { width: { ref: tokens.expanded_width } } }  # Expanded width.
+      - { target: items, layout: { gap: 0 } }  # Adjacent full-height items.
+behavior:  # Native buttons normalize pointer, touch, Enter and Space.
+  state_management: controlled  # Both inputs belong to the host.
+  interactions:  # Skip disabled entries before dispatch.
+    - name: select_destination  # Accept only a different ID.
+      description: Request a route change once per new destination.  # Current destination is a no-op.
+      trigger: { type: value_changed, target: items }  # Adapter supplies an enabled ID.
+      when: { op: ne, args: [{ ref: event.value }, { ref: properties.selected_id }] }  # No reselection.
+      actions: [{ type: emit_event, event: selected_id_changed, payload: { selected_id: { ref: event.value } } }]  # Preserve the ID.
+    - name: toggle_rail  # Independent of the current page.
+      description: Request expansion or collapse.  # Keep focus on the menu.
+      trigger: { type: activate, target: menu }  # One activation.
+      actions: [{ type: emit_event, event: expanded_changed, payload: { expanded: { op: not, args: [{ ref: properties.expanded }] } } }]  # Invert accepted mode.
+animations:  # Keep the content next to the moving edge.
+  - target: rail  # Animate accepted width changes.
+    properties: [layout.width]  # No delay on selection.
+    duration_ms: 400  # Sampled spatial spring.
+    easing: expressive_spatial  # The adapter uses the same spring for icon position and indicator bounds.
+    respect_reduced_motion: true  # Snap on request.
+  - target: items  # Animate space between destinations with the width.
+    properties: [layout.gap]  # 4px collapsed to 0px expanded.
+    duration_ms: 400  # Match the rail width transition.
+    easing: expressive_spatial  # Keep the gap in sync with the moving edge.
+    respect_reduced_motion: true  # Snap on request.
+responsive: []  # The host chooses when to expand.
+accessibility:  # One named navigation landmark.
+  role: navigation  # Expose current page and disabled state on each button.
+  name: { ref: properties.accessible_name }  # Host label.
+  focusable: false  # Buttons receive focus.
+acceptance:  # Check both controlled inputs.
+  behavior:  # Keep inputs unchanged until the host commits.
+    - name: select  # Navigate to another destination.
+      description: Request audio without committing it.  # One proposal.
+      given: { properties.selected_id: home }  # Initial page.
+      when: [{ trigger: { type: value_changed, target: items }, data: { value: audio } }]  # Activate Audio.
+      expect:  # Check event and ownership.
+        - { type: event, event: selected_id_changed, count: 1, payload: { selected_id: audio } }  # Requested page.
+        - { type: value, ref: properties.selected_id, equals: home }  # Still on Home.
+    - name: reselect  # Do not navigate twice.
+      description: Ignore an activation of the current page.  # No request.
+      given: { properties.selected_id: home }  # Initial page.
+      when: [{ trigger: { type: value_changed, target: items }, data: { value: home } }]  # Activate Home.
+      expect: [{ type: event, event: selected_id_changed, count: 0 }]  # No duplicate.
+    - name: expand  # Toggle the mode.
+      description: Ask the host to expand the rail.  # No local commit.
+      given: { properties.expanded: false }  # Compact.
+      when: [{ trigger: { type: activate, target: menu } }]  # Menu click.
+      expect:  # Inspect the proposal.
+        - { type: event, event: expanded_changed, count: 1, payload: { expanded: true } }  # Open.
+        - { type: value, ref: properties.expanded, equals: false }  # Still compact.
+  visual:  # Inspect layout after motion settles.
+    - name: expanded  # Inline mode.
+      description: Fit the icon and label beside each other.  # Expanded width.
+      viewport: { width: 896, height: 832 }  # Desktop.
+      given: { properties.expanded: true }  # Host accepted.
+      expect:  # Check width and paint.
+        - { target: rail, path: layout.width, equals: 220 }  # Expanded.
+        - { target: rail, path: style.background_color, equals: { ref: tokens.surface } }  # Themed.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Allow rounding.

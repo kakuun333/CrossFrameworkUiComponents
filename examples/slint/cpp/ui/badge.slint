@@ -1,0 +1,28 @@
+import { Theme } from "theme.slint";
+
+export enum BadgeVariant { small, large }
+
+export component Badge inherits Rectangle {
+    in property <BadgeVariant> variant: small;
+    in property <string> label: "8";
+
+    private property <string> display-label: variant == BadgeVariant.small ? ""
+        : label.is-float() && label.to-float() > 999 ? "999+"
+        : label.character-count > 4 ? "" : label;
+    width: display-label == "" ? 6px : max(16px, caption.preferred-width + 8px);
+    height: display-label == "" ? 6px : 16px;
+    border-radius: self.height / 2;
+    background: Theme.error;
+    accessible-role: none;
+
+    caption := Text {
+        text: root.display-label;
+        color: Theme.on-error;
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.5px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}

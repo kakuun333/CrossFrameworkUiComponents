@@ -1,0 +1,163 @@
+# Place above the host. Pass pointer input through the empty area in standard mode.
+schema_version: "1.3.0"  # Forward actions from shared buttons.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Use the library color roles.
+theme: "@/styles/themes/light.yaml"  # Follow the active theme.
+component:  # Public definition.
+  name: BottomSheet  # Reference by this name.
+  description: A standard or modal bottom sheet for secondary content on compact and medium screens.  # Library summary.
+  version: "1.0.0"  # Initial contract.
+  category: layout  # Host for optional content.
+  tags: [bottom_sheet, panel, standard, modal, drag]  # Discovery terms.
+
+tokens:  # Material surface and foreground roles.
+  primary: { type: color, value: $color_primary, description: Primary action. }  # Preview opener.
+  on_primary: { type: color, value: $color_on_primary, description: Primary action text. }  # Opener contrast.
+  handle: { type: color, value: $color_on_surface_variant, description: Drag handle. }  # Visible grip.
+  peek: { type: length, value: 56, description: Standard collapsed height. }  # Reveal the handle.
+  threshold: { type: length, value: 56, description: Distance to change anchors on release. }  # Logical pixels.
+  panel: { type: color, value: $color_surface_container_low, description: Surface container low. }  # Raised surface.
+  heading: { type: color, value: $color_on_surface, description: Region title. }  # High emphasis.
+  divider: { type: color, value: $color_outline_variant, description: Standard edge. }  # Separate adjacent content.
+
+properties:  # Keep visibility and navigation history in the host.
+  open: { type: boolean, required: false, default: false, description: Show the bottom sheet. }  # Hidden initially.
+  variant: { type: enum, enum_values: [standard, modal], required: false, default: standard, description: Allow background interaction or block it with a scrim. }  # Choose by task.
+  handle_label: { type: string, required: false, default: Resize sheet, description: Accessible name for the drag handle. }  # Press to change position.
+  title: { type: string, required: false, default: Cover selection, description: Name of the current region. }  # Accessible name.
+  show_back: { type: boolean, required: false, default: false, description: Show Back when an earlier region exists. }  # Independent of Close.
+  back_label: { type: string, required: false, default: Back, description: Accessible name of the previous region action. }  # Localizable.
+  close_label: { type: string, required: false, default: Close, description: Accessible name of the dismissal action. }  # Localizable.
+  action_label: { type: string, required: false, default: "", description: Optional fixed footer action. }  # Empty hides the footer.
+slots:  # Supply the visible region.
+  content: { description: Scrollable content and links to other regions., min_children: 0, max_children: null }  # Replace on navigation.
+state: {}  # The adapter owns drag offset and resting anchor.
+events:  # Requests leave the host in charge of data.
+  dismissed: { description: Ask the host to close the whole sheet., payload: {} }  # Close, drag down, Escape or modal scrim.
+  back_requested: { description: Return to the previous region inside this sheet., payload: {} }  # Keep open.
+  action_activated: { description: Invoke the optional footer action., payload: {} }  # No implicit dismissal.
+
+structure:  # Mount over the viewport at widths below 840px.
+  id: sheet  # Group the panel with its optional scrim.
+  kind: container  # Keep mounted until the exit finishes.
+  enabled: &open { ref: properties.open }  # Block late input immediately.
+  layout: { mode: column, width: fill, height: fill, justify: end, align: center, overflow: clip }  # Bottom center.
+  accessibility: { role: dialog, name: { ref: properties.title } }  # Apply modal semantics only with a scrim.
+  children:  # Draw behind the surface.
+    - id: scrim  # Modal dismissal target.
+      kind: container  # Prevent clicks reaching the host.
+      visible: &modal { op: eq, args: [{ ref: properties.variant }, modal] }  # Standard passes input through.
+      enabled: *open  # No interception after dismissal.
+      layout: { position: absolute, width: fill, height: fill }  # Host bounds.
+      style: { background_color: "#00000052", opacity: { op: if, args: [*open, 1, 0] } }  # Dim by 32 percent.
+      accessibility: { role: none, hidden: true }  # Close button and Escape are alternatives.
+    - id: surface  # Drag the entire panel, preserving the content layout.
+      kind: container  # Keep header and footer fixed.
+      layout: { mode: column, width: fill, max_width: 640, height: auto, min_height: 0, shrink: 1 }  # Fit content within available height.
+      style:  # Docked shape and indicators.
+        background_color: { ref: tokens.panel }  # Both variants.
+        corner_radius: { top_left: 28, top_right: 28, bottom_left: 0, bottom_right: 0 }  # Round only the top.
+        translate_y_fraction: { op: if, args: [*open, 0, 1] }  # Travel one surface height.
+        shadow: { color: "#00000026", offset_x: 0, offset_y: -1, blur_radius: 3 }  # Low elevation.
+      children:  # Allow the body to scroll independently of the drag handle.
+        - id: handle  # Tap or use arrow keys to change anchors.
+          kind: container  # Native drag input and accessible action.
+          layout: { mode: row, width: fill, height: 48, shrink: 0, justify: center, align: center }  # Full-width target.
+          accessibility: { role: button, name: { ref: properties.handle_label }, focusable: true }  # Alternative to dragging.
+          children:  # Decorative grip.
+            - id: grip  # Centered pill.
+              kind: container  # Keep geometry stable during drag.
+              layout: { width: 32, height: 4 }  # Material handle.
+              style: { background_color: { ref: tokens.handle }, corner_radius: 2 }  # Fully rounded.
+        - id: header  # Fixed title bar.
+          kind: container  # Place navigation before the title.
+          layout: { mode: row, width: fill, align: center, padding: { top: 0, right: 12, bottom: 0, left: 12 }, gap: 8 }  # Allow 48px targets.
+          children:  # Read in navigation order.
+            - id: back  # Return within the sheet.
+              kind: component  # Shared icon control.
+              component: IconButton  # Includes keyboard activation.
+              visible: { ref: properties.show_back }  # Hide at the first region.
+              component_properties: { label: { ref: properties.back_label }, color: standard, icon: "@/icons/arrow-back.svg" }  # Directional affordance.
+              component_events: { activated: { event: back_requested, payload: {} } }  # Keep the sheet open.
+            - id: headline  # Current region.
+              kind: text  # Keep the close affordance visible.
+              text: { ref: properties.title }  # Match the accessible name.
+              layout: { grow: 1, shrink: 1, min_width: 0 }  # Use the remaining space.
+              style: { typography: { font_family: Inter, font_size: 22, line_height: 28, font_weight: 400, color: { ref: tokens.heading }, wrap: false } }  # Title large.
+            - id: close  # Leave the whole sheet.
+              kind: component  # Shared icon control.
+              component: IconButton  # Always available.
+              component_properties: { label: { ref: properties.close_label }, color: standard, icon: "@/icons/close.svg" }  # Accessible dismissal.
+              component_events: { activated: { event: dismissed, payload: {} } }  # Return focus to the opener.
+        - id: body  # Replace this region on navigation.
+          kind: slot  # Allow arbitrary content.
+          slot: content  # Public insertion point.
+          layout: { mode: column, width: fill, min_height: 0, shrink: 1, overflow: scroll, gap: 16, padding: { top: 8, right: 24, bottom: 24, left: 24 } }  # Scroll independently.
+        - id: footer  # Optional persistent action.
+          kind: container  # Outside the scroller.
+          visible: { op: ne, args: [{ ref: properties.action_label }, ""] }  # Omit when unspecified.
+          layout: { mode: row, width: fill, justify: end, padding: { top: 16, right: 24, bottom: 16, left: 24 } }  # Align to trailing edge.
+          children:  # Host chooses action.
+            - id: action  # Fixed action.
+              kind: component  # Reuse button behavior.
+              component: Button  # Tonal emphasis.
+              component_properties: { label: { ref: properties.action_label }, color: tonal }  # Host caption.
+              component_events: { activated: { event: action_activated, payload: {} } }  # Host decides effect.
+variants:  # Keep the title aligned with the body.
+  - name: first_region  # No navigation history.
+    description: Align the title with the content when Back is hidden.  # Match the body inset.
+    priority: 2  # Can combine with modal.
+    when: { op: not, args: [{ ref: properties.show_back }] }  # Top level.
+    overrides:  # Add to the header padding.
+      - { target: headline, layout: { margin: { top: 0, right: 0, bottom: 0, left: 12 } } }  # 24px total.
+behavior:  # Dismissal never implies Back.
+  state_management: controlled  # Host owns the navigation stack.
+  interactions:  # Button events forward above.
+    - name: escape  # Keyboard dismissal.
+      description: Close from within the sheet.  # Let child editors handle Escape first.
+      trigger: { type: key_down, target: sheet, key: escape }  # Bubble from content.
+      when: *open  # Ignore while hidden.
+      actions: &dismiss [{ type: emit_event, event: dismissed, payload: {} }]  # One dismissal.
+    - name: outside  # Modal only.
+      description: Close by activating the modal scrim.  # Leave the underlying control untouched.
+      trigger: { type: activate, target: scrim }  # Direct activation.
+      when: { op: and, args: [*open, *modal] }  # Ignore standard outside input.
+      actions: *dismiss  # Close the entire sheet.
+    - name: swipe_away  # Dispatch only after crossing the hidden anchor threshold.
+      description: Request dismissal when a downward drag settles at hidden.  # Cancel returns to the previous anchor.
+      trigger: { type: value_changed, target: handle }  # Adapter normalizes a completed gesture.
+      when: { op: and, args: [*open, { op: eq, args: [{ ref: event.value }, hidden] }] }  # Neither peek nor expand dismisses.
+      actions: *dismiss  # Host accepts by closing.
+animations:  # Use direct tracking while dragging. Retarget from the current position.
+  - { target: surface, properties: [style.translate_y_fraction], when: *open, duration_ms: 400, easing: expressive_spatial, respect_reduced_motion: true }  # Default Spatial for entry and settling.
+  - { target: surface, properties: [style.translate_y_fraction], when: { op: not, args: [*open] }, duration_ms: 160, easing: expressive_fast_effects, respect_reduced_motion: true }  # Fast Effects for exit.
+  - { target: scrim, properties: [style.opacity], duration_ms: 200, easing: expressive_effects, respect_reduced_motion: true }  # Default Effects.
+responsive: []  # Center up to 640px. Use SideSheet at 840px and above.
+accessibility: { focusable: false, hidden: { op: not, args: [*open] } }  # Initial focus on Back or Close.
+acceptance:  # Check the presentation boundary.
+  behavior:  # Validate keyboard and pointer paths.
+    - name: standard_outside  # No scrim.
+      description: Background input leaves the standard sheet open.  # Main content stays available.
+      given: { properties.open: true }  # Default variant.
+      when: [{ trigger: { type: activate, target: scrim } }]  # Simulated outside activation.
+      expect: [{ type: event, event: dismissed, count: 0 }]  # No dismissal.
+    - name: modal_outside  # Block host input.
+      description: A modal scrim requests dismissal once.  # No navigation.
+      given: { properties.open: true, properties.variant: modal }  # Open modal.
+      when: [{ trigger: { type: activate, target: scrim } }]  # Pointer.
+      expect: [{ type: event, event: dismissed, count: 1 }, { type: event, event: back_requested, count: 0 }]  # Separate requests.
+    - name: swipe_down  # Close a standard sheet without a scrim.
+      description: Request dismissal once after a committed drag.  # Controlled visibility.
+      given: { properties.open: true }  # Expanded.
+      when: [{ trigger: { type: value_changed, target: handle }, data: { value: hidden } }]  # Hidden anchor.
+      expect: [{ type: event, event: dismissed, count: 1 }]  # Single request.
+  visual:  # Geometry and resting position.
+    - name: medium  # Large enough for the width cap.
+      description: Verify the surface and modal scrim on a medium host.  # Center horizontally.
+      viewport: { width: 768, height: 800 }  # Logical pixels.
+      given: { properties.open: true, properties.variant: modal }  # Show the modal treatment.
+      expect:  # Stable layout.
+        - { target: surface, path: layout.max_width, equals: 640 }  # Width cap.
+        - { target: surface, path: style.translate_y_fraction, equals: 0 }  # Expanded.
+        - { target: scrim, path: style.opacity, equals: 1 }  # Full dim amount.
+        - { target: grip, path: layout.width, equals: 32 }  # Drag handle.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Rounding.

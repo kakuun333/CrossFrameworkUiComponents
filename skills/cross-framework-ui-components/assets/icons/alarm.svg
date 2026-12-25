@@ -1,0 +1,11 @@
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<!-- Uploaded to: SVG Repo, www.svgrepo.com, Transformed by: SVG Repo Mixer Tools -->
+<svg width="800px" height="800px" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" id="alarm" class="icon glyph" fill="#ffffff">
+<g id="SVGRepo_bgCarrier" stroke-width="0"/>
+<g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"/>
+<g id="SVGRepo_iconCarrier">
+<path d="M12,5a8.5,8.5,0,1,0,8.5,8.5A8.51,8.51,0,0,0,12,5Zm2.71,10.71a1,1,0,0,1-1.42,0l-2-2A1,1,0,0,1,11,13V10a1,1,0,0,1,2,0v2.59l1.71,1.7A1,1,0,0,1,14.71,15.71Z"/>
+<path d="M15,4H9A1,1,0,0,1,9,2h6a1,1,0,0,1,0,2Z" style="fill:#ffffff"/>
+<path d="M12,7a1,1,0,0,1-1-1V3a1,1,0,0,1,2,0V6A1,1,0,0,1,12,7Z" style="fill:#ffffff"/>
+</g>
+</svg>

@@ -1,0 +1,63 @@
+:global(html):has(.sheet:modal) { overflow: hidden; }
+
+.sheet {
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0 auto;
+  z-index: 3;
+  width: min(640px, 100%);
+  max-width: none;
+  max-height: calc(100dvh - max(48px, env(safe-area-inset-top)));
+  padding: 0 0 env(safe-area-inset-bottom);
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 28px 28px 0 0;
+  box-shadow: 0 -1px 3px #00000026;
+  overflow: hidden;
+  background: var(--color-surface-container-low);
+  color: var(--color-on-surface);
+  transform: translateY(100%);
+}
+
+.sheet[open] {
+  display: flex;
+  flex-direction: column;
+  transform: translateY(var(--sheet-offset, 0px));
+}
+.sheet > header { padding-block: 0; }
+.sheet::backdrop { background: rgb(0 0 0 / 32%); }
+.handle {
+  display: grid;
+  flex: none;
+  width: 100%;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-on-surface-variant);
+  place-items: center;
+  cursor: grab;
+  touch-action: none;
+}
+.handle:active { cursor: grabbing; }
+.handle::before { content: ''; width: 32px; height: 4px; border-radius: 2px; background: currentColor; }
+.handle:focus-visible { outline: none; }
+.handle:focus-visible::before { outline: 2px solid var(--color-primary); outline-offset: 4px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .sheet {
+    transition: transform var(--motion-fast-effects), display 200ms allow-discrete, overlay 200ms allow-discrete;
+  }
+  .sheet[open] { transition: transform var(--motion-spatial); }
+  .sheet[data-dragging] { transition: none; }
+  .sheet:not([open]) { pointer-events: none; }
+  .sheet::backdrop {
+    transition: opacity 200ms linear(0, 0.04148, 0.13524, 0.24953, 0.36607, 0.47507, 0.57191, 0.65507, 0.7248, 0.7822, 0.8288, 0.86621, 0.89597, 0.91947, 0.93789, 0.95227, 0.96343, 0.97205, 0.9787, 0.9838, 0.9877, 0.99069, 0.99296, 0.99468, 0.99599, 1),
+                display 200ms allow-discrete, overlay 200ms allow-discrete;
+  }
+  .sheet:not([open])::backdrop { opacity: 0; }
+  @starting-style {
+    .sheet[open] { transform: translateY(100%); }
+    .sheet[open]::backdrop { opacity: 0; }
+  }
+}

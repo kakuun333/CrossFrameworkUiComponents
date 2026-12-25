@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UI project library",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version"],
+  "properties": {
+    "version": { "const": "1.0" },
+    "components": { "$ref": "#/$defs/directory", "default": "ui/components" },
+    "styles": { "$ref": "#/$defs/directory", "default": "ui/styles" },
+    "icons": { "$ref": "#/$defs/directory", "default": "ui/icons" },
+    "themes": { "$ref": "#/$defs/directory", "default": "ui/themes" }
+  },
+  "$defs": {
+    "directory": {
+      "type": "string",
+      "description": "Slash-separated directory relative to cfuc-ui-project.yaml.",
+      "pattern": "^(?!(?:.*/)?\\.{1,2}(?:/|$))[^/\\\\:]+(?:/[^/\\\\:]+)*$"
+    }
+  }
+}

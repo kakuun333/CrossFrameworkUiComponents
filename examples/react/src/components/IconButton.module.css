@@ -1,0 +1,89 @@
+.button {
+  display: inline-grid;
+  place-items: center;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+}
+
+.surface {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.button[data-color="filled"][aria-pressed="false"] .surface {
+  background: var(--color-surface-container);
+  color: var(--color-on-surface-variant);
+}
+
+.button[data-color="tonal"] .surface {
+  background: var(--color-secondary-container);
+  color: var(--color-on-secondary-container);
+}
+
+.button[data-color="tonal"][aria-pressed="true"] .surface {
+  background: var(--color-secondary);
+  color: var(--color-on-secondary);
+}
+
+.button:is([data-color="standard"], [data-color="outlined"]) .surface {
+  background: transparent;
+  color: var(--color-on-surface-variant);
+}
+
+.button[data-color="outlined"] .surface {
+  box-shadow: inset 0 0 0 var(--stroke) var(--color-outline-variant);
+}
+
+.button[data-color="outlined"][aria-pressed="true"]:enabled .surface {
+  background: var(--color-inverse-surface);
+  color: var(--color-inverse-on-surface);
+  box-shadow: none;
+}
+
+.button[data-color="standard"][aria-pressed="true"]:enabled .surface { color: var(--color-primary); }
+
+.icon {
+  background: currentColor;
+  mask: center / contain no-repeat;
+}
+
+.surface::before, .surface i {
+  position: absolute;
+  background: currentColor;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.surface::before { content: ""; inset: 0; }
+.surface i { width: 300%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; }
+
+.button:enabled:hover .surface::before { opacity: 0.08; }
+.button:enabled:is(:active, [data-key-pressed="true"], :focus-visible) .surface::before { opacity: 0.1; }
+.button:enabled:is(:active, [data-key-pressed="true"]) .surface { border-radius: var(--pressed); }
+.button:focus-visible .surface { outline: 3px solid var(--color-secondary); outline-offset: 2px; }
+
+.button:disabled { cursor: not-allowed; --muted: color-mix(in srgb, var(--color-on-surface) 10%, transparent); }
+.button:disabled:is([data-color="filled"], [data-color="tonal"]) .surface { background: var(--muted); }
+.button:disabled[data-color="outlined"] .surface { box-shadow: inset 0 0 0 var(--stroke) var(--muted); }
+.button:disabled .icon { background: var(--color-on-surface); opacity: 0.38; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .button:enabled {
+    --effects: 160ms linear(0, 0.08813, 0.2592, 0.43528, 0.58653, 0.7056, 0.79463, 0.85896, 0.90433, 0.93575, 0.9572, 0.97169, 0.98138, 0.98782, 0.99207, 0.99485, 0.99667, 0.99786, 0.99862, 0.99912, 1);
+    --spatial: 320ms linear(0, 0.02333, 0.08472, 0.17238, 0.27615, 0.38755, 0.49981, 0.60771, 0.70747, 0.79656, 0.87356, 0.93789, 0.98969, 1.02964, 1.05877, 1.07834, 1.08977, 1.09446, 1.09383, 1.08916, 1.08161, 1.07222, 1.06184, 1.05116, 1.04074, 1.03098, 1.02215, 1.01444, 1.00791, 1.00259, 0.99841, 0.9953, 0.99314, 0.9918, 0.99114, 0.99104, 0.99136, 0.99199, 0.99282, 0.99378, 1);
+  }
+  .button:enabled .surface {
+    transition: border-radius var(--spatial), background-color var(--effects), color var(--effects);
+  }
+  .button:enabled .surface::before { transition: opacity var(--effects); }
+}

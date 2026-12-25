@@ -1,0 +1,153 @@
+import { Theme } from "theme.slint";
+import { ActivationArea } from "activation-area.slint";
+import { PressFeedback } from "press-feedback.slint";
+import { MenuAnchor, VerticalMenuItem } from "vertical-menu.slint";
+
+export enum SplitButtonSize { extra-small, small, medium, large, extra-large }
+export enum SplitButtonColor { filled, tonal, elevated, outlined }
+
+struct Metrics {
+    height: length, trailing: length, start: length, end: length, icon: length,
+    inner: length, active: length, font: length,
+}
+
+component Segment inherits Rectangle {
+    in property <bool> trailing;
+    in property <bool> hovered;
+    in property <bool> pressed;
+    in property <bool> focused;
+    in property <bool> expanded;
+    in property <bool> disabled;
+    in property <Metrics> metrics;
+    in property <SplitButtonColor> tone;
+    out property <color> ink: disabled ? Theme.on-surface.with-alpha(0.38)
+        : tone == SplitButtonColor.tonal ? Theme.on-secondary-container
+        : tone == SplitButtonColor.outlined ? Theme.on-surface-variant
+        : tone == SplitButtonColor.elevated ? Theme.primary : Theme.on-primary;
+    private property <bool> outlined: tone == SplitButtonColor.outlined;
+    private property <length> inner: expanded ? self.height / 2
+        : !disabled && (pressed || hovered) ? metrics.active : metrics.inner;
+    // Critical damping with stiffness 1600, expressed as the natural period.
+    animate inner { duration: 157ms; easing: spring(0); enabled: !root.disabled; }
+    border-top-left-radius: trailing ? inner : self.height / 2;
+    border-bottom-left-radius: self.border-top-left-radius;
+    border-top-right-radius: trailing ? self.height / 2 : inner;
+    border-bottom-right-radius: self.border-top-right-radius;
+    background: outlined ? transparent : disabled ? Theme.on-surface.with-alpha(0.10)
+        : tone == SplitButtonColor.tonal ? Theme.secondary-container
+        : tone == SplitButtonColor.elevated ? Theme.surface-container-low : Theme.primary;
+    border-width: focused ? 2px : outlined ? 1px : 0px;
+    border-color: focused ? ink : disabled ? Theme.on-surface.with-alpha(0.1) : Theme.outline-variant;
+    drop-shadow-color: tone == SplitButtonColor.elevated && !disabled ? #0003 : transparent;
+    drop-shadow-offset-y: 1px;
+    drop-shadow-blur: 3px;
+    clip: true;
+    public function ripple(px: length, py: length) { feedback.ripple(px, py); }
+    feedback := PressFeedback {
+        disabled: root.disabled;
+        hovered: root.hovered;
+        pressed: root.pressed;
+        ink: root.ink;
+    }
+    @children
+}
+
+export component SplitButton inherits Rectangle {
+    in property <string> label: "Save";
+    in property <string> menu-label: "More save options";
+    in property <bool> disabled;
+    in property <SplitButtonSize> size: small;
+    in property <SplitButtonColor> color-option: filled;
+    in property <length> window-width;
+    in property <length> window-height;
+    in property <[VerticalMenuItem]> items: [
+        { id: "home", label: "Save and go home", disabled: false, divider-before: false },
+        { id: "profile", label: "Save and open profile", disabled: false, divider-before: false },
+    ];
+    out property <bool> expanded: more.open;
+    callback activated();
+    callback item-activated(string);
+    private property <Metrics> metrics:
+        size == SplitButtonSize.extra-small ? { height: 32px, trailing: 48px, start: 12px, end: 10px, icon: 22px, inner: 4px, active: 8px, font: 14px } :
+        size == SplitButtonSize.small ? { height: 40px, trailing: 48px, start: 16px, end: 12px, icon: 22px, inner: 4px, active: 12px, font: 14px } :
+        size == SplitButtonSize.medium ? { height: 56px, trailing: 56px, start: 24px, end: 24px, icon: 26px, inner: 4px, active: 12px, font: 16px } :
+        size == SplitButtonSize.large ? { height: 96px, trailing: 96px, start: 48px, end: 48px, icon: 38px, inner: 8px, active: 20px, font: 24px } :
+        { height: 136px, trailing: 136px, start: 64px, end: 64px, icon: 50px, inner: 12px, active: 20px, font: 32px };
+
+    height: metrics.height;
+    width: max(metrics.height, caption.preferred-width + metrics.start + metrics.end) + 2px + metrics.trailing;
+    forward-focus: primary;
+    face := Segment {
+        x: 0px;
+        width: root.width - 2px - root.metrics.trailing;
+        height: root.height;
+        tone: root.color-option;
+        metrics: root.metrics;
+        disabled: root.disabled;
+        hovered: primary.hovered;
+        pressed: primary.pressed || primary.keyboard-pressed;
+        focused: primary.keyboard-focus;
+        accessible-role: button;
+        accessible-label: root.label;
+        accessible-enabled: !root.disabled;
+        accessible-action-default => { if !root.disabled { root.activated(); } }
+        caption := Text {
+            x: root.metrics.start;
+            width: max(0px, parent.width - self.x - root.metrics.end);
+            height: parent.height;
+            text: root.label;
+            color: face.ink;
+            font-size: root.metrics.font;
+            font-weight: 500;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+        primary := ActivationArea {
+            enabled: !root.disabled;
+            press-started(x, y) => { face.ripple(x, y); }
+            activated => { root.activated(); }
+        }
+    }
+    more := MenuAnchor {
+        x: root.width - self.width;
+        width: root.metrics.trailing;
+        height: root.height;
+        window-width: root.window-width;
+        window-height: root.window-height;
+        items: root.items;
+        disabled: root.disabled;
+        accessible-name: root.menu-label;
+        press-started(x, y) => { end-face.ripple(x, y); }
+        item-activated(id) => { root.item-activated(id); }
+        end-face := Segment {
+            width: more.width;
+            height: more.height;
+            trailing: true;
+            tone: root.color-option;
+            metrics: root.metrics;
+            disabled: root.disabled || root.items.length == 0;
+            hovered: more.hovered;
+            pressed: more.pressed;
+            focused: more.keyboard-focus;
+            expanded: more.open;
+            // Rotate the vertices so the software renderer also shows every frame.
+            arrow := Path {
+                width: root.metrics.icon;
+                height: self.width;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                private property <angle> turn: more.open ? 180deg : 0deg;
+                animate turn { duration: 322ms; easing: spring(0.2); }
+                private property <float> c: Math.cos(turn);
+                private property <float> s: Math.sin(turn);
+                fill: end-face.ink;
+                MoveTo { x: 12 - 5 * arrow.c + 2 * arrow.s; y: 12 - 5 * arrow.s - 2 * arrow.c; }
+                LineTo { x: 12 + 5 * arrow.c + 2 * arrow.s; y: 12 + 5 * arrow.s - 2 * arrow.c; }
+                LineTo { x: 12 - 3 * arrow.s; y: 12 + 3 * arrow.c; }
+                Close {}
+            }
+        }
+    }
+}

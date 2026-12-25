@@ -1,0 +1,160 @@
+# Material 3 FAB menu. Anchor at the bottom end of the host viewport.
+schema_version: "1.3.0"  # Portable component DSL.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Shared color roles.
+theme: "@/styles/themes/light.yaml"  # The host can override this theme.
+component:  # Registry metadata.
+  name: FabMenu  # Public name.
+  description: A floating action button that reveals two to six related actions.  # Library summary.
+  version: "1.0.0"  # Initial contract.
+  category: actions  # Action launcher.
+  tags: [fab, menu, floating, actions]  # Search terms.
+tokens:  # Use the same item metrics for every trigger size.
+  primary: { type: color, value: $color_primary, description: Material primary. }  # Theme role.
+  on_primary: { type: color, value: $color_on_primary, description: Material on primary. }  # Theme role.
+  primary_container: { type: color, value: $color_primary_container, description: Material primary container. }  # Theme role.
+  on_primary_container: { type: color, value: $color_on_primary_container, description: Material on primary container. }  # Theme role.
+  secondary: { type: color, value: $color_secondary, description: Material secondary. }  # Theme role.
+  on_secondary: { type: color, value: $color_on_secondary, description: Material on secondary. }  # Theme role.
+  secondary_container: { type: color, value: $color_secondary_container, description: Material secondary container. }  # Theme role.
+  on_secondary_container: { type: color, value: $color_on_secondary_container, description: Material on secondary container. }  # Theme role.
+  tertiary: { type: color, value: $color_tertiary, description: Material tertiary. }  # Theme role.
+  on_tertiary: { type: color, value: $color_on_tertiary, description: Material on tertiary. }  # Theme role.
+  tertiary_container: { type: color, value: $color_tertiary_container, description: Material tertiary container. }  # Theme role.
+  on_tertiary_container: { type: color, value: $color_on_tertiary_container, description: Material on tertiary container. }  # Theme role.
+  item_height: { type: length, value: 56, description: Pill height and minimum width. }  # Independent of size.
+  item_padding: { type: length, value: 24, description: Horizontal content inset. }  # Both ends.
+  icon_size: { type: length, value: 24, description: Item icon size. }  # Fixed across sizes.
+  icon_gap: { type: length, value: 8, description: Gap before the label. }  # Horizontal.
+  item_gap: { type: length, value: 4, description: Vertical gap between actions. }  # Keep the FAB gap separate.
+  stagger_stiffness: { type: number, value: 800, description: Slow Effects stiffness for the visible item count. }  # Unit mass.
+  stagger_damping: { type: number, value: 1, description: Slow Effects damping ratio. }  # Critically damped.
+properties:  # Host accepts expansion requests.
+  expanded: { type: boolean, default: false, required: false, description: Show and enable the actions. }  # Initial state.
+  color: { type: enum, enum_values: [primary, secondary, tertiary], default: primary, required: false, description: Material color set. }  # Matched ink and container.
+  size: { type: enum, enum_values: [default, medium, large], default: default, required: false, description: Resting FAB size. }  # No extended FAB.
+  accessible_name: { type: string, default: Quick actions, required: false, description: Name of the launcher and menu. }  # Localizable.
+  close_label: { type: string, default: Close quick actions, required: false, description: Close button label. }  # Localizable.
+  items:  # Render from top to bottom. The last action opens first.
+    type: array  # The adapter validates the entries before displaying the launcher.
+    required: false  # Standalone example.
+    description: Two to six actions with unique nonempty string id, label and icon asset.  # Reject unsupported lists.
+    default:  # Related project shortcuts.
+      - { id: demos, label: Demos, icon: "@/icons/widgets.svg" }  # Component gallery.
+      - { id: save, label: Save changes, icon: "@/icons/check.svg" }  # Save current settings.
+      - { id: edit, label: Edit profile, icon: "@/icons/person.svg" }  # Closest action.
+slots: {}  # No extended label or nested menus.
+state: {}  # Keep transient feedback local to each native button.
+events:  # A command also requests collapse.
+  expanded_changed:  # Toggle or dismiss.
+    description: Request a change in expansion.  # Await the host.
+    payload:  # Single value.
+      expanded: { type: boolean, required: true, description: Requested expansion. }  # Next state.
+  item_activated:  # Command.
+    description: Invoke one visible action.  # Never during exit.
+    payload:  # Stable key.
+      item_id: { type: string, required: true, description: Action ID. }  # From items.
+structure:  # Reserve the resting anchor even as the launcher changes size.
+  id: fab_menu  # Floating stack.
+  kind: container  # Overlay on the current screen.
+  layout: { mode: column, width: auto, height: auto, gap: 8, align: end, justify: end }  # Align item end edges.
+  children:  # Scroll actions in short viewports.
+    - id: items  # Repeat a clipped pill per action. Animate each width from zero using the trigger spatial spring.
+      kind: container  # Adapter supplies individual native actions.
+      enabled: &expanded { ref: properties.expanded }  # Disable immediately on exit.
+      layout: { mode: column, width: auto, height: auto, align: end, gap: { ref: tokens.item_gap }, overflow: scroll }  # Nearest item stays in view.
+      style:  # Apply these styles individually to each repeated action.
+        opacity: { op: if, args: [*expanded, 1, 0] }  # Per-item alpha.
+        corner_radius: 28  # Half the item height.
+        typography: { font_family: Inter, font_size: 16, font_weight: 500, line_height: 24 }  # Title medium.
+        background_color: &container { op: if, args: [&secondary { op: eq, args: [{ ref: properties.color }, secondary] }, { ref: tokens.secondary_container }, { op: if, args: [&tertiary { op: eq, args: [{ ref: properties.color }, tertiary] }, { ref: tokens.tertiary_container }, { ref: tokens.primary_container }] }] }  # Resting color.
+        foreground_color: &ink { op: if, args: [*secondary, { ref: tokens.on_secondary_container }, { op: if, args: [*tertiary, { ref: tokens.on_tertiary_container }, { ref: tokens.on_primary_container }] }] }  # Matched ink.
+      accessibility: { role: menu, name: { ref: properties.accessible_name }, hidden: { op: not, args: [*expanded] } }  # One menuitem per action.
+    - id: trigger  # End-aligned, icon only.
+      kind: container  # Clip feedback to the animated radius.
+      layout:  # Keep the top end anchored.
+        mode: row  # Center the icon.
+        align: center  # Vertical.
+        justify: center  # Horizontal.
+        overflow: clip  # Rounded ripple.
+        width: &side { op: if, args: [*expanded, 56, { op: if, args: [&large { op: eq, args: [{ ref: properties.size }, large] }, 96, { op: if, args: [&medium { op: eq, args: [{ ref: properties.size }, medium] }, 80, 56] }] }] }  # Non-extended sizes.
+        height: *side  # Square bounds.
+      style:  # Toggle FAB.
+        cursor: pointer  # Action.
+        background_color: { op: if, args: [*expanded, { op: if, args: [*secondary, { ref: tokens.secondary }, { op: if, args: [*tertiary, { ref: tokens.tertiary }, { ref: tokens.primary }] }] }, *container] }  # Stronger close button.
+        corner_radius: { op: if, args: [*expanded, 28, { op: if, args: [*large, 28, { op: if, args: [*medium, 20, 16] }] }] }  # Full circle when open.
+        shadow: { color: "#00000033", offset_x: 0, offset_y: 3, blur_radius: 8 }  # Elevation level three.
+      accessibility: { role: button, focusable: true, name: { op: if, args: [*expanded, { ref: properties.close_label }, { ref: properties.accessible_name }] } }  # Expose expansion natively.
+      children:  # Glyph changes halfway through spatial motion.
+        - id: glyph  # Decorative mask.
+          kind: icon  # No extended text.
+          asset: "@/icons/add.svg"  # Resting icon.
+          layout:  # Independent of item icons.
+            width: &glyph_size { op: if, args: [*expanded, 20, { op: if, args: [*large, 36, { op: if, args: [*medium, 28, 24] }] }] }  # Animated size.
+            height: *glyph_size  # Square icon.
+          style: { foreground_color: { op: if, args: [*expanded, { op: if, args: [*secondary, { ref: tokens.on_secondary }, { op: if, args: [*tertiary, { ref: tokens.on_tertiary }, { ref: tokens.on_primary }] }] }, *ink] } }  # Matched ink.
+          accessibility: { role: none, hidden: true }  # Parent supplies name.
+variants:  # Discrete glyph swap.
+  - name: close  # Expanded.
+    description: Replace the add icon with a close icon.  # No selection state.
+    priority: 1  # Only override.
+    when: *expanded  # Accepted state.
+    overrides:  # Keep the same button.
+      - { target: glyph, asset: "@/icons/close.svg" }  # Dismiss.
+behavior:  # One semantic activation per gesture.
+  state_management: controlled  # The host owns expansion.
+  interactions:  # Map outside dismissal and platform back to Escape.
+    - name: toggle  # FAB.
+      description: Request the opposite state.  # Keep focus on close.
+      trigger: &toggle { type: activate, target: trigger }  # Pointer or keyboard.
+      actions: [{ type: emit_event, event: expanded_changed, payload: { expanded: { op: not, args: [*expanded] } } }]  # Toggle.
+    - name: invoke  # Action row.
+      description: Close and invoke the requested action.  # Ignore exiting rows.
+      trigger: &invoke { type: value_changed, target: items }  # Adapter validates the ID.
+      when: *expanded  # Guard exit.
+      actions:  # Dismiss before opening another overlay.
+        - &dismiss { type: emit_event, event: expanded_changed, payload: { expanded: false } }  # Collapse.
+        - { type: emit_event, event: item_activated, payload: { item_id: { ref: event.value } } }  # Invoke.
+    - name: dismiss  # Cancel.
+      description: Close without a command.  # Restore focus.
+      trigger: { type: key_down, target: fab_menu, key: escape }  # Back or outside tap.
+      when: *expanded  # No redundant request.
+      actions: [*dismiss]  # No item.
+animations:  # Stagger actions at the half-integer crossings of the Slow Effects visible count.
+  - { target: trigger, properties: [layout.width, layout.height, style.corner_radius], duration_ms: 320, easing: expressive_fast_spatial, respect_reduced_motion: true }  # Also drive each clipped pill width.
+  - { target: glyph, properties: [layout.width, layout.height], duration_ms: 320, easing: expressive_fast_spatial, respect_reduced_motion: true }  # Icon.
+  - { target: trigger, properties: [style.background_color], duration_ms: 160, easing: expressive_fast_effects, respect_reduced_motion: true }  # Container.
+  - { target: items, properties: [style.opacity], duration_ms: 160, easing: expressive_fast_effects, respect_reduced_motion: true }  # Each item independently.
+responsive: []  # Scroll the list above the fixed trigger.
+accessibility: { role: group, name: { ref: properties.accessible_name } }  # Arrow keys move among actions.
+acceptance:  # Host-independent checks.
+  behavior:  # Controlled requests.
+    - name: open  # No local mutation.
+      description: Request expansion once.  # Launcher.
+      given: {}  # Closed.
+      when: [{ trigger: *toggle }]  # Activate.
+      expect:  # Remain closed until accepted.
+        - { type: event, event: expanded_changed, count: 1, payload: { expanded: true } }  # Open.
+        - { type: value, ref: properties.expanded, equals: false }  # Controlled.
+    - name: choose  # Action.
+      description: Close and emit a stable ID.  # Expanded.
+      given: { properties.expanded: true }  # Host accepted.
+      when: [{ trigger: { type: value_changed, target: items }, data: { value: edit } }]  # Closest item.
+      expect:  # One of each.
+        - { type: event, event: expanded_changed, count: 1, payload: { expanded: false } }  # Close.
+        - { type: event, event: item_activated, count: 1, payload: { item_id: edit } }  # Invoke.
+    - name: exiting  # Block duplicate commands.
+      description: Ignore a fading item.  # Closed.
+      given: {}  # Already dismissed.
+      when: [{ trigger: { type: value_changed, target: items }, data: { value: edit } }]  # Late activation.
+      expect: [{ type: event, event: item_activated, count: 0 }]  # Ignore.
+  visual:  # Fixed expanded geometry.
+    - name: expanded_large  # The list is independent of trigger size.
+      description: A large FAB becomes a circular close action.  # Shared final size.
+      viewport: { width: 360, height: 640 }  # Phone.
+      given: { properties.expanded: true, properties.size: large }  # Expanded.
+      expect:  # Geometry.
+        - { target: trigger, path: layout.width, equals: 56 }  # Final size.
+        - { target: trigger, path: style.corner_radius, equals: 28 }  # Circle.
+        - { target: glyph, path: layout.width, equals: 20 }  # Close glyph.
+        - { target: items, path: layout.gap, equals: 4 }  # Row spacing.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Rounding.

@@ -1,0 +1,36 @@
+version: "1.0"
+tokens:
+  accent: { type: color, value: "#6750A4" }
+  color_primary: { type: color, value: $accent }
+  color_on_primary: { type: color, value: "#FFFFFF" }
+  color_primary_container: { type: color, value: "#EADDFF" }
+  color_on_primary_container: { type: color, value: "#4F378B" }
+  color_tertiary: { type: color, value: "#7D5260" }
+  color_on_tertiary: { type: color, value: "#FFFFFF" }
+  color_tertiary_container: { type: color, value: "#FFD8E4" }
+  color_on_tertiary_container: { type: color, value: "#633B48" }
+  color_secondary: { type: color, value: "#625B71" }
+  color_on_secondary: { type: color, value: "#FFFFFF" }
+  color_secondary_container: { type: color, value: "#E8DEF8" }
+  color_on_secondary_container: { type: color, value: "#4A4458" }
+  color_surface: { type: color, value: "#FEF7FF" }
+  color_surface_container_lowest: { type: color, value: "#FFFFFF" }
+  color_surface_container_low: { type: color, value: "#F7F2FA" }
+  color_surface_container: { type: color, value: "#F3EDF7" }
+  color_surface_container_high: { type: color, value: "#ECE6F0" }
+  color_surface_container_highest: { type: color, value: "#E6E0E9" }
+  color_on_surface: { type: color, value: "#1D1B20" }
+  color_inverse_surface: { type: color, value: "#322F35" }
+  color_inverse_primary: { type: color, value: "#D0BCFF" }
+  color_inverse_on_surface: { type: color, value: "#F5EFF7" }
+  color_on_surface_variant: { type: color, value: "#49454F" }
+  color_outline: { type: color, value: "#79747E" }
+  color_outline_variant: { type: color, value: "#CAC4D0" }
+  color_error: { type: color, value: "#B3261E" }
+  color_on_error: { type: color, value: "#FFFFFF" }
+  color_hover: { type: color, value: "#594391" }
+  color_pressed: { type: color, value: "#493478" }
+  radius_medium: { type: length, value: 10 }
+  spacing_medium: { type: length, value: 16 }
+  font_size_body: { type: length, value: 14 }
+  duration_fast: { type: duration, value: 100 }

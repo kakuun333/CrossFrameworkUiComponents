@@ -1,0 +1,144 @@
+import { TextField } from "text-field.slint";
+import { VerticalMenu, VerticalMenuItem } from "vertical-menu.slint";
+import { Theme } from "theme.slint";
+
+export enum DropdownMode { read-only, editable }
+export struct DropdownResults { items: [VerticalMenuItem], label: string, initial: int }
+export global DropdownFilter {
+    pure callback matches([VerticalMenuItem], string, string) -> DropdownResults;
+    pure callback next-enabled([VerticalMenuItem], int, int) -> int;
+}
+
+export component ExposedDropdownMenu inherits FocusScope {
+    in property <DropdownMode> mode: read-only;
+    in property <string> label: "Label";
+    in property <string> selected-id: "item_2";
+    in property <string> empty-text: "No matches";
+    in property <bool> disabled;
+    in property <[VerticalMenuItem]> items: [
+        { id: "item_1", label: "Item 1" }, { id: "item_2", label: "Item 2" }, { id: "item_3", label: "Item 3" }
+    ];
+    in property <length> window-width;
+    in property <length> window-height;
+    callback selected-id-changed(string);
+    out property <bool> expanded;
+    out property <string> display-value: editing ? query : results.label;
+    private property <bool> editable: mode == DropdownMode.editable;
+    private property <bool> editing;
+    private property <string> query;
+    private property <DropdownResults> results: DropdownFilter.matches(items, selected-id, query);
+    private property <int> active: -1;
+    private property <bool> field-focused: field.focused;
+    changed field-focused => { if !self.field-focused { root.dismiss(); } }
+    changed disabled => { if self.disabled { root.dismiss(); } }
+    changed mode => { root.dismiss(); }
+    changed selected-id => { root.dismiss(); }
+    changed items => { root.active = root.results.initial; }
+    preferred-width: 280px;
+    height: 56px;
+    enabled: !disabled;
+    focus-on-tab-navigation: false;
+    forward-focus: field;
+    accessible-role: combobox;
+    accessible-label: label;
+    accessible-value: display-value;
+    accessible-expandable: true;
+    accessible-expanded: expanded;
+    accessible-action-default => { root.toggle(); }
+
+    function dismiss() {
+        expanded = false;
+        editing = false;
+        query = "";
+        active = -1;
+    }
+    function toggle() {
+        if disabled { return; }
+        field.focus();
+        if expanded { root.dismiss(); return; }
+        expanded = true;
+        active = results.initial;
+        if editable { field.select-all(); }
+    }
+    function choose(id: string) {
+        if !disabled && expanded {
+            root.dismiss();
+            if id != selected-id { root.selected-id-changed(id); }
+        }
+    }
+    capture-key-pressed(event) => {
+        if disabled { return reject; }
+        if event.text == Key.Tab { root.dismiss(); return reject; }
+        if expanded && event.text == Key.Escape { root.dismiss(); return accept; }
+        if event.text == Key.DownArrow || event.text == Key.UpArrow {
+            if !expanded { root.toggle(); }
+            else { active = DropdownFilter.next-enabled(results.items, active, event.text == Key.DownArrow ? 1 : -1); }
+            return accept;
+        }
+        if event.text == Key.Return || (!editable && event.text == Key.Space) {
+            if !expanded { root.toggle(); }
+            else if active >= 0 && active < results.items.length && !results.items[active].disabled {
+                root.choose(results.items[active].id);
+            }
+            return accept;
+        }
+        return reject;
+    }
+    TouchArea {
+        enabled: root.expanded;
+        x: -root.absolute-position.x;
+        y: -root.absolute-position.y;
+        width: root.window-width;
+        height: root.window-height;
+        pointer-event(event) => { if event.kind == down { root.dismiss(); } }
+    }
+    field := TextField {
+        label: root.label;
+        value: root.display-value;
+        disabled: root.disabled;
+        read-only: !root.editable;
+        trailing-inset: 36px;
+        value-changed(value) => {
+            root.query = value;
+            root.editing = true;
+            root.expanded = true;
+            root.active = root.results.initial;
+        }
+    }
+    Image {
+        x: root.width - 36px;
+        width: 24px;
+        height: 24px;
+        source: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/arrow-drop-down.svg");
+        colorize: Theme.on-surface-variant;
+        opacity: root.disabled ? 0.38 : 1;
+        transform-rotation: root.expanded ? 180deg : 0deg;
+        animate transform-rotation { duration: 222ms; easing: spring(0.4); }
+        accessible-role: none;
+    }
+    TouchArea {
+        x: root.editable && root.expanded ? root.width - 48px : 0px;
+        width: root.width - self.x;
+        enabled: !root.disabled;
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.toggle(); }
+    }
+    VerticalMenu {
+        items: root.results.items;
+        accessible-name: root.label;
+        selected-id: root.selected-id;
+        selection-mode: true;
+        active-index: root.active;
+        empty-text: root.empty-text;
+        open: root.expanded && !root.disabled;
+        private property <length> above: root.absolute-position.y - 8px;
+        private property <length> below: root.window-height - root.absolute-position.y - root.height - 8px;
+        private property <length> desired: min(304px, 16px + max(1, self.items.length) * 48px);
+        private property <bool> upwards: root.window-height > 0px && below < desired && above > below;
+        width: root.width;
+        height: root.window-height > 0px ? min(desired, max(16px, above, below)) : desired;
+        y: upwards ? -self.height : root.height;
+        pivot-y: upwards ? self.height : 0px;
+        item-activated(id) => { root.choose(id); }
+    }
+}

@@ -1,0 +1,160 @@
+import { Theme } from "theme.slint";
+export enum TextFieldVariant { outlined, filled }
+
+export component TextField inherits Rectangle {
+    in property <string> value: "";
+    in property <string> label: "Label";
+    in property <TextFieldVariant> variant: outlined;
+    in property <string> placeholder;
+    in property <string> supporting-text;
+    in property <string> error-text;
+    in property <bool> read-only;
+    in property <length> trailing-inset;
+    public function select-all() {
+        // A host can set the value and request selection in the same event.
+        // Synchronize before selecting, ahead of the deferred value handler.
+        if editor.text != root.value { editor.text = root.value; }
+        editor.select-all();
+    }
+    in property <bool> disabled;
+    callback value-changed(string);
+
+    private property <bool> filled: root.variant == TextFieldVariant.filled;
+    out property <bool> focused: editor.has-focus && !root.disabled;
+    private property <bool> floating: root.focused || root.value != "";
+    private property <bool> invalid: root.error-text != "";
+    private property <string> message: root.invalid ? root.error-text : root.supporting-text;
+    private property <color> surface: root.filled ? Theme.surface-container-highest : transparent;
+    private property <color> accent: root.invalid ? Theme.error : Theme.primary;
+    private property <color> edge: root.invalid || root.focused ? root.accent :
+        area.has-hover && !root.disabled ? Theme.on-surface : root.filled ? Theme.on-surface-variant : Theme.outline;
+    private property <length> stroke: root.focused ? 2px : 1px;
+    private property <bool> cutout: !root.filled && root.floating && root.label != "";
+
+    preferred-width: 280px;
+    height: 56px + (root.message == "" ? 0px : 4px + max(16px, helper.preferred-height));
+    opacity: root.disabled ? 0.38 : 1;
+    forward-focus: editor;
+
+    Rectangle {
+        y: 0px;
+        height: 56px;
+        background: root.surface;
+        border-radius: 4px;
+        border-bottom-left-radius: root.filled ? 0px : 4px;
+        border-bottom-right-radius: root.filled ? 0px : 4px;
+        // Clip the top stroke on either side of the floating label.
+        if !root.filled : Rectangle {
+            for region in [
+                { left: 0px, top: root.stroke, w: root.width, h: 56px - root.stroke },
+                { left: 0px, top: 0px, w: root.cutout ? 12px : root.width, h: root.stroke },
+                { left: 12px + label-box.width, top: 0px, w: root.cutout ? root.width - 12px - label-box.width : 0px, h: root.stroke }
+            ] : Rectangle {
+                x: region.left;
+                y: region.top;
+                width: region.w;
+                height: region.h;
+                clip: true;
+                Rectangle {
+                    x: -region.left;
+                    y: -region.top;
+                    width: root.width;
+                    height: 56px;
+                    border-radius: 4px;
+                    border-width: root.stroke;
+                    border-color: root.edge;
+                }
+            }
+        }
+        if root.filled : Rectangle {
+            y: parent.height - self.height;
+            height: root.stroke;
+            background: root.edge;
+        }
+    }
+
+    area := TouchArea {
+        enabled: !root.disabled;
+        y: 0px;
+        height: 56px;
+        mouse-cursor: MouseCursor.text;
+        clicked => { if !root.disabled { editor.focus(); } }
+
+        Rectangle {
+            x: 16px;
+            y: root.filled ? 24px : 16px;
+            width: max(1px, parent.width - 32px - root.trailing-inset);
+            height: 24px;
+            clip: true;
+            if root.focused && root.value == "" && editor.preedit-text == "" : Text {
+                text: root.placeholder;
+                font-size: 16px;
+                color: Theme.outline;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+            editor := TextInput {
+                private property <length> scroll;
+                x: clamp(-self.scroll, parent.width - self.width - self.text-cursor-width, 0px);
+                width: max(parent.width - self.text-cursor-width, self.preferred-width);
+                height: 100%;
+                enabled: !root.disabled;
+                read-only: root.read-only;
+                font-size: 16px;
+                letter-spacing: 0.5px;
+                color: Theme.on-surface;
+                vertical-alignment: center;
+                accessible-label: root.label;
+                accessible-description: root.message;
+                accessible-placeholder-text: root.placeholder;
+                cursor-position-changed(pos) => {
+                    self.scroll = clamp(self.scroll, pos.x + self.text-cursor-width - parent.width, pos.x);
+                }
+                edited => {
+                    if !root.disabled && !root.read-only {
+                        root.value-changed(self.text);
+                    }
+                    // Restore rejected edits without resetting the cursor on accepted ones.
+                    if self.text != root.value { self.text = root.value; }
+                }
+            }
+        }
+    }
+    init => { editor.text = root.value; }
+    changed value => {
+        if editor.text != root.value { editor.text = root.value; }
+    }
+
+    label-box := Rectangle {
+        x: 12px;
+        y: root.floating ? (root.filled ? 8px : -8px) : 16px;
+        height: root.floating ? 16px : 24px;
+        width: min(root.width - 24px - root.trailing-inset, caption.preferred-width + 8px);
+        animate y, height { duration: 150ms; easing: ease-in-out; }
+        caption := Text {
+            x: 4px;
+            width: parent.width - 8px;
+            height: 100%;
+            text: root.label;
+            font-size: root.floating ? 12px : 16px;
+            letter-spacing: root.floating ? 0.4px : 0.5px;
+            color: root.invalid || root.focused ? root.accent : Theme.on-surface-variant;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+            animate font-size { duration: 150ms; easing: ease-in-out; }
+        }
+    }
+
+    helper := Text {
+        x: 16px;
+        y: 60px;
+        width: parent.width - 32px;
+        text: root.message;
+        wrap: word-wrap;
+        font-size: 12px;
+        letter-spacing: 0.4px;
+        color: root.invalid ? Theme.error : Theme.on-surface-variant;
+        accessible-role: none;
+    }
+}

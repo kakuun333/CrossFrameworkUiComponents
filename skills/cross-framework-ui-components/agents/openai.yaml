@@ -1,0 +1,8 @@
+# Human-facing interface metadata for the skill.
+interface:
+  # Display name used in skill lists and invocation chips.
+  display_name: "Cross-Framework UI Components"
+  # Concise description of the skill's primary purpose.
+  short_description: "Generate native UI from portable component specifications"
+  # Example prompt that explicitly invokes this skill.
+  default_prompt: "Use $cross-framework-ui-components to implement the specified reusable UI component in my target framework and verify its contract."

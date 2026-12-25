@@ -1,0 +1,3 @@
+[submodule "examples/slint/cpp/dependencies/slint"]
+	path = examples/slint/cpp/dependencies/slint
+	url = https://github.com/slint-ui/slint.git

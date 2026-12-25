@@ -1,0 +1,396 @@
+import { Theme } from "theme.slint";
+import { TextField } from "text-field.slint";
+import { Button } from "button.slint";
+import { ActivationArea } from "activation-area.slint";
+
+export enum DatePickerVariant { docked, modal, modal-input }
+export struct CivilDate {
+    year: int, month: int, day: int, count: int, offset: int,
+    iso: string, title: string, headline: string,
+}
+export global DateCalendar {
+    pure callback parse(string) -> CivilDate;
+    pure callback shift(CivilDate, int, int) -> CivilDate;
+    callback local-today() -> CivilDate;
+}
+
+component DateKey inherits Rectangle {
+    in property <string> label;
+    in property <string> name: label;
+    in property <bool> selected;
+    in property <bool> today;
+    in property <bool> highlighted;
+    in property <bool> circular;
+    in property <bool> disclosure;
+    in property <bool> expanded;
+    in property <bool> tab-stop: true;
+    in property <bool> disabled;
+    in property <length> label-size: 14px;
+    callback activated();
+    accessible-role: button;
+    accessible-label: name;
+    accessible-enabled: !disabled;
+    accessible-action-default => { if !disabled { root.activated(); } }
+    forward-focus: area;
+    Rectangle {
+        width: root.circular ? min(root.width - 4px, root.height - 4px) : root.width - 4px;
+        height: min(root.height - 4px, self.width);
+        border-radius: self.height / 2;
+        background: root.selected ? Theme.primary :
+            area.pressed || area.keyboard-focus || root.highlighted ? Theme.primary-container :
+            area.hovered && !root.disabled ? Theme.on-surface.transparentize(92%) : transparent;
+        animate background { duration: 180ms; easing: ease-out; }
+        border-width: root.today && !root.selected ? 1px : 0px;
+        border-color: Theme.primary;
+    }
+    Text {
+        x: 0px;
+        width: parent.width - (root.disclosure ? 20px : 0px);
+        text: root.label;
+        font-size: root.label-size;
+        color: root.selected ? Theme.on-primary : root.today ? Theme.primary : Theme.on-surface;
+        opacity: root.disabled ? 0.38 : 1;
+        animate color { duration: 180ms; easing: ease-out; }
+        vertical-alignment: center;
+        horizontal-alignment: center;
+    }
+    if root.disclosure: Image {
+        x: parent.width - 30px;
+        width: 20px;
+        height: 20px;
+        colorize: Theme.on-surface-variant;
+        source: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/arrow-drop-down.svg");
+        transform-rotation: root.expanded ? 180deg : 0deg;
+        animate transform-rotation { duration: 200ms; easing: ease-out; }
+    }
+    area := ActivationArea {
+        enabled: !root.disabled;
+        focus-on-tab-navigation: root.tab-stop;
+        activated => { root.activated(); }
+    }
+}
+
+export component DatePicker inherits FocusScope {
+    in property <DatePickerVariant> variant: docked;
+    in property <string> label: "Date";
+    in property <string> selected-date;
+    in property <string> today;
+    in property <bool> disabled;
+    in property <length> window-width;
+    in property <length> window-height;
+    callback selected-date-changed(string);
+    out property <bool> open;
+    out property <string> draft;
+    out property <CivilDate> cursor;
+    private property <CivilDate> current;
+    private property <CivilDate> parsed: DateCalendar.parse(draft);
+    private property <bool> dialog: variant != DatePickerVariant.docked;
+    private property <bool> editing;
+    private property <bool> years;
+    private property <int> first-year: 1900 + floor((cursor.year - 1900) / 12) * 12;
+    private property <bool> invalid: parsed.iso == "";
+    private property <length> slide;
+    private property <bool> returning;
+    preferred-width: 200px;
+    height: 56px;
+    focus-on-tab-navigation: false;
+    focus-on-click: false;
+    accessible-role: groupbox;
+    accessible-label: label;
+    public function show-picker() {
+        if !root.disabled {
+            root.current = DateCalendar.parse(root.today);
+            if root.current.iso == "" { root.current = DateCalendar.local-today(); }
+            root.draft = DateCalendar.parse(root.selected-date).iso;
+            root.cursor = root.invalid ? root.current : root.parsed;
+            root.years = false;
+            root.editing = root.variant == DatePickerVariant.modal-input;
+            root.open = true;
+            root.focus-body();
+        }
+    }
+    function focus-body() {
+        if root.editing { editor.focus(); editor.select-all(); }
+        else { grid.focus(); }
+    }
+    function cancel() {
+        root.open = false;
+        root.draft = "";
+        if !root.disabled { trigger.focus(); }
+    }
+    function commit(value: string) {
+        if root.open && !root.disabled && value != "" {
+            if value != root.selected-date { root.selected-date-changed(value); }
+            root.cancel();
+        }
+    }
+    function choose() {
+        if root.years { root.years = false; }
+        else if root.dialog { root.draft = root.cursor.iso; }
+        else { root.commit(root.cursor.iso); }
+    }
+    function move(months: int, days: int) {
+        root.cursor = DateCalendar.shift(root.cursor, months, days);
+    }
+    function page(delta: int) {
+        if root.years {
+            root.move((clamp(root.cursor.year + delta * 12, 1900, 2100) - root.cursor.year) * 12, 0);
+        } else {
+            root.move(delta, 0);
+            root.returning = false;
+            root.slide = delta * 36px;
+            root.returning = true;
+            root.slide = 0px;
+        }
+    }
+    animate slide { duration: 250ms; easing: ease-out; enabled: returning; }
+    changed disabled => { if root.disabled { root.cancel(); } }
+    changed variant => { if root.open { root.cancel(); } }
+    key-pressed(event) => {
+        if !root.open { return reject; }
+        if event.text == Key.Escape {
+            if root.years { root.years = false; grid.focus(); }
+            else { root.cancel(); }
+            return accept;
+        }
+        if root.editing && event.text == Key.Return {
+            root.commit(root.parsed.iso);
+            return accept;
+        }
+        return reject;
+    }
+
+    Rectangle {
+        border-width: root.open || trigger.keyboard-focus ? 2px : 1px;
+        border-color: root.open || trigger.keyboard-focus ? Theme.primary : Theme.outline;
+        border-radius: 4px;
+        opacity: root.disabled ? 0.38 : 1;
+        Text {
+            x: 14px; y: 6px; height: 16px;
+            text: root.label;
+            font-size: 12px;
+            color: root.open ? Theme.primary : Theme.on-surface-variant;
+        }
+        Text {
+            x: 14px; y: 24px; height: 24px;
+            text: root.selected-date == "" ? "YYYY-MM-DD" : root.selected-date;
+            color: root.selected-date == "" ? Theme.on-surface-variant : Theme.on-surface;
+            font-size: 15px;
+        }
+        Image {
+            x: parent.width - 36px;
+            width: 22px; height: 22px;
+            source: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/calendar.svg");
+            colorize: Theme.on-surface-variant;
+        }
+        trigger := ActivationArea {
+            accessible-role: button;
+            accessible-label: root.label + " " + root.selected-date;
+            accessible-action-default => { root.show-picker(); }
+            enabled: !root.disabled && !root.open;
+            activated => { root.show-picker(); }
+        }
+    }
+    layer := Rectangle {
+        visible: root.open;
+        x: -root.absolute-position.x;
+        y: -root.absolute-position.y;
+        width: root.window-width;
+        height: root.window-height;
+        background: root.dialog ? #00000052 : transparent;
+        TouchArea { clicked => { root.cancel(); } }
+        panel := Rectangle {
+            accessible-role: groupbox;
+            accessible-label: "Select date";
+            width: min(360px, layer.width - 16px);
+            height: (root.dialog ? 172px : 16px) + body.height;
+            x: root.dialog ? (layer.width - self.width) / 2 :
+                clamp(root.absolute-position.x, 8px, layer.width - self.width - 8px);
+            y: root.dialog ? (layer.height - self.height) / 2 :
+                root.absolute-position.y + root.height + self.height + 8px <= layer.height ?
+                root.absolute-position.y + root.height + 4px : max(4px, root.absolute-position.y - self.height - 4px);
+            background: Theme.surface-container-high;
+            border-radius: root.dialog ? 28px : 16px;
+            drop-shadow-blur: 16px;
+            drop-shadow-offset-y: 4px;
+            drop-shadow-color: #00000033;
+            TouchArea { }
+            FocusScope {
+                enabled: root.open;
+                focus-on-click: false;
+                changed has-focus => {
+                    if self.has-focus && root.open {
+                        if root.dialog && !root.invalid { ok.focus(); }
+                        else if root.dialog { cancel-btn.focus(); }
+                        else { grid.focus(); }
+                    }
+                }
+            }
+            Rectangle {
+                visible: root.dialog;
+                height: 108px; y: 0px;
+                Text {
+                    x: 24px; y: 18px;
+                    text: "Select date";
+                    color: Theme.on-surface-variant;
+                    font-size: 14px;
+                }
+                Text {
+                    x: 24px; y: 48px;
+                    text: root.invalid ? "Enter date" : root.parsed.headline;
+                    color: Theme.on-surface;
+                    font-size: 30px;
+                }
+                mode := DateKey {
+                    x: parent.width - 64px; y: 42px;
+                    width: 48px; height: 48px;
+                    name: root.editing ? "Switch to calendar" : "Switch to input";
+                    Image {
+                        width: 24px; height: 24px;
+                        source: root.editing ? @image-url("../../../../skills/cross-framework-ui-components/assets/icons/calendar.svg")
+                            : @image-url("../../../../skills/cross-framework-ui-components/assets/icons/edit.svg");
+                        colorize: Theme.on-surface-variant;
+                    }
+                    activated => {
+                        if !root.invalid { root.cursor = root.parsed; }
+                        root.years = false;
+                        root.editing = !root.editing;
+                        root.focus-body();
+                    }
+                }
+                Rectangle { y: parent.height - 1px; height: 1px; background: Theme.outline-variant; }
+            }
+            body := Rectangle {
+                y: root.dialog ? 108px : 8px;
+                height: root.editing ? 112px : 352px;
+                animate height { duration: 350ms; easing: ease-out; enabled: root.open; }
+                clip: true;
+                calendar := Rectangle {
+                    height: 352px;
+                    y: root.editing ? -48px : 0px;
+                    opacity: root.editing ? 0 : 1;
+                    visible: !root.editing || self.opacity > 0;
+                    animate y { duration: 350ms; easing: ease-out; }
+                    animate opacity { duration: root.editing ? 120ms : 200ms; }
+                    title := DateKey {
+                        x: 10px; y: 0px; width: 166px; height: 48px;
+                        label: root.cursor.title;
+                        disclosure: true;
+                        expanded: root.years;
+                        disabled: root.editing;
+                        activated => { root.years = !root.years; grid.focus(); }
+                    }
+                    for delta[i] in [-1, 1]: DateKey {
+                        width: 48px; height: 48px;
+                        x: parent.width - 104px + i * 48px; y: 0px;
+                        label: i == 0 ? "‹" : "›";
+                        name: (i == 0 ? "Previous " : "Next ") + (root.years ? "years" : "month");
+                        label-size: 26px;
+                        disabled: root.editing || (root.years ? (i == 0 ? root.first-year == 1900 : root.first-year + 12 > 2100)
+                            : DateCalendar.shift(root.cursor, delta, 0).iso == root.cursor.iso);
+                        activated => { root.page(delta); }
+                    }
+                    grid := FocusScope {
+                        enabled: root.open && !root.editing;
+                        x: 12px; y: 48px;
+                        width: parent.width - 24px; height: 304px;
+                        accessible-role: groupbox;
+                        accessible-label: root.cursor.iso;
+                        key-pressed(event) => {
+                            if event.text == Key.Return || event.text == Key.Space { root.choose(); }
+                            else if event.text == Key.PageUp { root.page(-1); }
+                            else if event.text == Key.PageDown { root.page(1); }
+                            else if event.text == Key.LeftArrow { root.move(root.years ? -12 : 0, root.years ? 0 : -1); }
+                            else if event.text == Key.RightArrow { root.move(root.years ? 12 : 0, root.years ? 0 : 1); }
+                            else if event.text == Key.UpArrow { root.move(root.years ? -36 : 0, root.years ? 0 : -7); }
+                            else if event.text == Key.DownArrow { root.move(root.years ? 36 : 0, root.years ? 0 : 7); }
+                            else { return reject; }
+                            return accept;
+                        }
+                        Rectangle {
+                            visible: !root.years;
+                            x: root.slide;
+                            for weekday[i] in ["S", "M", "T", "W", "T", "F", "S"]: Text {
+                                width: parent.width / 7; height: 36px;
+                                x: i * self.width; y: 0px;
+                                text: weekday; color: Theme.on-surface-variant;
+                                font-size: 14px;
+                                horizontal-alignment: center; vertical-alignment: center;
+                            }
+                            for i in 42: DateKey {
+                                private property <int> number: i - root.cursor.offset + 1;
+                                visible: number > 0 && number <= root.cursor.count;
+                                width: parent.width / 7; height: 44px;
+                                x: mod(i, 7) * self.width; y: 36px + floor(i / 7) * 44px;
+                                label: number;
+                                circular: true;
+                                tab-stop: false;
+                                highlighted: grid.has-focus && number == root.cursor.day;
+                                selected: root.parsed.title == root.cursor.title && root.parsed.day == number;
+                                today: root.current.title == root.cursor.title && root.current.day == number;
+                                name: root.cursor.title + " " + number + (self.today ? ", today" : "") + (self.selected ? ", selected" : "");
+                                activated => { root.move(0, number - root.cursor.day); grid.focus(); root.choose(); }
+                            }
+                        }
+                        Rectangle {
+                            y: 0px;
+                            height: root.years ? 304px : 0px;
+                            opacity: root.years ? 1 : 0;
+                            clip: true;
+                            animate height { duration: 240ms; easing: ease-out; }
+                            animate opacity { duration: 180ms; }
+                            for i in 12: DateKey {
+                                private property <int> year: root.first-year + i;
+                                visible: year <= 2100;
+                                width: parent.width / 3; height: 48px;
+                                x: mod(i, 3) * self.width; y: 14px + floor(i / 3) * 72px;
+                                label: year;
+                                tab-stop: false;
+                                today: year == root.current.year;
+                                selected: year == root.cursor.year;
+                                activated => { root.move((year - root.cursor.year) * 12, 0); root.years = false; grid.focus(); }
+                            }
+                        }
+                    }
+                }
+                Rectangle {
+                    y: root.editing ? 0px : 112px;
+                    height: 112px;
+                    opacity: root.editing ? 1 : 0;
+                    visible: root.editing || self.opacity > 0;
+                    animate y { duration: 350ms; easing: ease-out; }
+                    animate opacity { duration: root.editing ? 200ms : 120ms; }
+                    editor := TextField {
+                        x: 24px; y: 20px; width: parent.width - 48px;
+                        label: "Date";
+                        value: root.draft;
+                        disabled: !root.editing;
+                        supporting-text: "YYYY-MM-DD";
+                        error-text: root.invalid && root.draft != "" ? "Use YYYY-MM-DD (1900–2100)" : "";
+                        value-changed(next) => { root.draft = next; }
+                    }
+                }
+            }
+            HorizontalLayout {
+                visible: root.dialog;
+                x: parent.width - self.width - 12px;
+                y: parent.height - 54px;
+                width: self.preferred-width; height: 40px;
+                cancel-btn := Button { label: "Cancel"; color-option: text; activated => { root.cancel(); } }
+                ok := Button {
+                    label: "OK"; color-option: text; disabled: root.invalid;
+                    activated => { root.commit(root.parsed.iso); }
+                }
+            }
+            FocusScope {
+                enabled: root.open;
+                focus-on-click: false;
+                changed has-focus => {
+                    if self.has-focus && root.open {
+                        if root.dialog { mode.focus(); } else { title.focus(); }
+                    }
+                }
+            }
+        }
+    }
+}

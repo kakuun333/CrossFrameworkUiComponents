@@ -1,0 +1,149 @@
+# Material 3 tooltip surface. The host anchors it to a control and owns its lifetime.
+schema_version: "1.3.0"  # Portable component DSL.
+stylesheets: ["@/styles/stylesheet.yaml"]  # Shared Material color roles.
+theme: "@/styles/themes/light.yaml"  # Host may select dark.
+component:  # Registry entry.
+  name: Tooltip  # Public reference.
+  description: A brief hint or a rich explanation with an optional title and action.  # Library summary.
+  version: "1.0.0"  # Initial contract.
+  category: communication  # Contextual guidance.
+  tags: [tooltip, hint, plain, rich]  # Search terms.
+
+tokens:  # Theme-aware surfaces.
+  inverse: { type: color, value: $color_inverse_surface, description: Plain background. }  # High contrast.
+  on_inverse: { type: color, value: $color_inverse_on_surface, description: Plain text. }  # Paired content.
+  surface: { type: color, value: $color_surface_container, description: Rich background. }  # Elevated container.
+  ink: { type: color, value: $color_on_surface, description: Rich heading. }  # Title emphasis.
+  supporting: { type: color, value: $color_on_surface_variant, description: Rich supporting text. }  # Longer explanation.
+  primary: { type: color, value: $color_primary, description: Action text and focus. }  # Text button.
+
+properties:  # Plain ignores title and action even when supplied.
+  open: { type: boolean, required: false, default: true, description: Show the anchored surface. }  # Keep mounted until exit completes.
+  variant: { type: enum, enum_values: [plain, rich], required: false, default: plain, description: Choose the level of detail. }  # Plain by default.
+  text: { type: string, required: false, default: Follow the system theme, description: Supporting text for the anchor. }  # Keep plain hints brief.
+  title: { type: string, required: false, default: "", description: Optional rich heading. }  # Empty removes its spacing.
+  action_label: { type: string, required: false, default: "", description: Optional rich action caption. }  # Empty removes the button.
+slots: {}  # The trigger is external to the overlay.
+state: {}  # Host handles hover, focus, long press and Escape.
+events:  # The host handles dismissal after an action.
+  action_activated:  # Rich text button only.
+    description: Invoke the optional rich action.  # One request per activation.
+    payload: {}  # The caller identifies the action.
+
+structure:  # Display the surface directly in the gallery.
+  id: surface  # Anchor at a four-pixel gap and flip if needed.
+  kind: container  # Intrinsic plain size.
+  layout: { mode: column, width: auto, min_width: 40, max_width: 320, min_height: 24, padding: { top: 4, right: 8, bottom: 4, left: 8 }, justify: center }  # Compact hint.
+  enabled: &open { ref: properties.open }  # Stop accepting input at the start of exit.
+  style:  # Animate the whole surface without moving its anchor.
+    background_color: { ref: tokens.inverse }  # Plain background.
+    corner_radius: 4  # Extra-small shape.
+    transform_origin: center  # Keep the midpoint fixed.
+    scale: { op: if, args: [*open, 1, 0.8] }  # Shrink to eighty percent on dismissal.
+    opacity: { op: if, args: [*open, 1, 0] }  # Fade together with the scale.
+  accessibility: { role: tooltip, name: { ref: properties.text } }  # Describe the trigger.
+  children:  # Hide optional sections without reserving space.
+    - id: heading  # Rich title.
+      kind: text  # Omit when empty.
+      visible: false  # Rich override below.
+      text: { ref: properties.title }  # Heading content.
+      layout: { margin: { top: 0, right: 0, bottom: 4, left: 0 } }  # Separate title and body.
+      style: { typography: { font_family: Inter, font_size: 14, line_height: 20, font_weight: 600, color: { ref: tokens.ink }, wrap: true } }  # Title small.
+    - id: body  # Always present.
+      kind: text  # Supporting text.
+      text: { ref: properties.text }  # No markup.
+      style: { typography: { font_family: Inter, font_size: 12, line_height: 16, font_weight: 400, color: { ref: tokens.on_inverse }, wrap: true } }  # Body small.
+    - id: action  # Optional keyboard and pointer target.
+      kind: container  # Text button.
+      visible: false  # Never in plain mode.
+      enabled: &interactive  # Keep painting the caption while the button is inert.
+        op: and  # Require an open tooltip and a rich action.
+        args:  # Both conditions must hold.
+          - *open  # Dismissal immediately blocks input.
+          - &has_action { op: and, args: [{ op: eq, args: [{ ref: properties.variant }, rich] }, { op: ne, args: [{ ref: properties.action_label }, ""] }] }  # Rich with a caption.
+      layout: { mode: column, align_self: start, justify: center, height: 40, min_width: 48, margin: { top: 8, right: 0, bottom: 0, left: 0 }, padding: { top: 0, right: 12, bottom: 0, left: 12 } }  # Text action.
+      style: { cursor: pointer, corner_radius: 20 }  # Round state layer.
+      accessibility: { role: button, name: { ref: properties.action_label }, focusable: *interactive }  # Only focusable child.
+      children:  # Single caption.
+        - id: caption  # Visual label.
+          kind: text  # Action foreground.
+          text: { ref: properties.action_label }  # Match accessible label.
+          style: { typography: { font_family: Inter, font_size: 14, line_height: 20, font_weight: 600, color: { ref: tokens.primary } } }  # Primary action.
+          accessibility: { role: none, hidden: true }  # Avoid duplicate announcements.
+
+variants:  # Change the same underlying surface.
+  - name: rich  # Supporting explanation.
+    description: Allow a heading and a text button on an elevated surface.  # Rich content.
+    priority: 10  # Base rich treatment.
+    when: { op: eq, args: [{ ref: properties.variant }, rich] }  # Match the public option.
+    overrides:  # Preserve colors when changing theme.
+      - target: surface  # Container.
+        layout: { width: 320, padding: { top: 12, right: 16, bottom: 12, left: 16 } }  # Constrain to available space in the host.
+        style: { background_color: { ref: tokens.surface }, corner_radius: 12, shadow: { color: "#00000033", offset_x: 0, offset_y: 2, blur_radius: 6 } }  # Low elevation.
+      - { target: heading, visible: { op: ne, args: [{ ref: properties.title }, ""] } }  # Optional title.
+      - { target: body, style: { typography: { font_size: 14, line_height: 20, color: { ref: tokens.supporting } } } }  # Body medium.
+  - name: actionable  # Rich with an interactive child.
+    description: Expose the action inside a nonmodal dialog.  # Interactive semantics.
+    priority: 20  # Apply after rich.
+    when: *has_action  # Only when a label exists.
+    overrides:  # Button remains keyboard reachable.
+      - { target: surface, accessibility: { role: dialog, name: { op: if, args: [{ op: ne, args: [{ ref: properties.title }, ""] }, { ref: properties.title }, { ref: properties.text }] } } }  # Name the popup.
+      - { target: action, visible: true }  # Reveal text button.
+behavior:  # Route requests without owning the host's open state.
+  state_management: controlled  # Keep inputs read-only.
+  interactions:  # Normalize click, Enter and Space.
+    - name: invoke_action  # Rich button.
+      description: Send one request when the action is available.  # No implicit navigation.
+      trigger: { type: activate, target: action }  # Text button activation.
+      when: *interactive  # Ignore stale events.
+      actions: [{ type: emit_event, event: action_activated, payload: {} }]  # Host handles the result.
+animations:  # Both variants share a single center and synchronized transitions.
+  - target: surface  # Enter from the current scale and opacity.
+    when: *open  # Host requests display.
+    properties: [style.scale, style.opacity]  # Include heading and action.
+    duration_ms: 150  # Entry.
+    easing: ease_out  # Decelerate toward full size.
+    respect_reduced_motion: true  # Snap to the final state.
+  - target: surface  # Finish before removing the overlay.
+    when: &closed { op: not, args: [*open] }  # Exit or interrupted entry.
+    properties: [style.scale, style.opacity]  # Keep content aligned.
+    duration_ms: 100  # Exit.
+    easing: ease_in  # Accelerate out.
+    respect_reduced_motion: true  # Skip the exit delay.
+responsive: []  # Constrain the anchor overlay to the viewport.
+accessibility: { focusable: false, hidden: *closed }  # The surface role is defined on the root node for variant overrides.
+acceptance:  # Check visibility and activation independently.
+  behavior:  # Avoid hidden actions.
+    - name: plain  # Caption supplied in plain mode.
+      description: Ignore rich-only actions in plain mode.  # Prevent hidden clicks.
+      given: { properties.variant: plain, properties.action_label: Dismiss }  # Deliberate extra field.
+      when: [{ trigger: { type: activate, target: action } }]  # Attempt activation.
+      expect: [{ type: event, event: action_activated, count: 0 }]  # No request.
+    - name: closing  # Ignore stale activation during exit.
+      description: The button stops accepting input before it fades away.  # No hidden action.
+      given: { properties.open: false, properties.variant: rich, properties.action_label: Dismiss }  # Closed.
+      when: [{ trigger: { type: activate, target: action } }]  # Attempt to activate.
+      expect: [{ type: event, event: action_activated, count: 0 }]  # Ignore the request.
+    - name: rich_action  # Available button.
+      description: Report the action once.  # No duplicate key activation.
+      given: { properties.variant: rich, properties.action_label: Dismiss }  # Host supplied a label.
+      when: [{ trigger: { type: activate, target: action } }]  # One activation.
+      expect: [{ type: event, event: action_activated, count: 1 }]  # One request.
+  visual:  # Compare variants.
+    - name: plain_hint  # Compact surface.
+      description: Only show supporting text.  # Hide both optional children.
+      viewport: { width: 360, height: 240 }  # Logical pixels.
+      given: { properties.variant: plain, properties.title: Help }  # Ignore title.
+      expect:  # Inspect shape and content.
+        - { target: surface, path: style.corner_radius, equals: 4 }  # Small corners.
+        - { target: heading, path: visible, equals: false }  # No heading.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Rounding.
+    - name: rich_hint  # Expanded explanation.
+      description: Show the supplied heading and action.  # Full rich variant.
+      viewport: { width: 360, height: 240 }  # Logical pixels.
+      given: { properties.variant: rich, properties.title: Help, properties.action_label: Dismiss }  # Both optional children.
+      expect:  # Inspect shape and content.
+        - { target: surface, path: style.corner_radius, equals: 12 }  # Medium corners.
+        - { target: heading, path: visible, equals: true }  # Visible heading.
+        - { target: action, path: visible, equals: true }  # Visible button.
+      tolerance: { geometry_px: 1, color_channel: 2 }  # Rounding.

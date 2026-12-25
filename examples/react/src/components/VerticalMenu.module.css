@@ -1,0 +1,124 @@
+@import './motion.css';
+
+.trigger {
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  background: transparent;
+  color: var(--color-on-surface-variant);
+}
+
+.trigger::before {
+  content: '';
+  display: block;
+  height: 24px;
+  background: currentColor;
+  mask: url('../../../../skills/cross-framework-ui-components/assets/icons/options-vertical.svg') center / contain no-repeat;
+}
+
+.trigger, .menu button {
+  position: relative;
+  overflow: hidden;
+  transition: background-color var(--motion-fast-effects);
+}
+
+.trigger:enabled:hover { background-color: color-mix(in srgb, var(--color-on-surface) 8%, transparent); }
+.trigger:enabled:active { background-color: color-mix(in srgb, var(--color-on-surface) 12%, transparent); }
+.trigger i, .menu i {
+  position: absolute;
+  pointer-events: none;
+  width: 240%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  translate: -50% -50%;
+  background: var(--color-on-surface);
+  opacity: 0;
+}
+
+.layer {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: transparent;
+}
+
+.menu {
+  scale: 1;
+  opacity: 1;
+  transition: scale var(--motion-fast-spatial), opacity var(--motion-fast-effects);
+  width: min(208px, 100vw - 16px);
+  max-height: min(304px, 100dvh - 16px);
+  overflow-y: auto;
+  padding-block: 8px;
+  border-radius: 4px;
+  background: var(--color-surface-container);
+  color: var(--color-on-surface);
+  box-shadow: 0 2px 6px #00000033;
+}
+
+.menu[inert] { scale: .8; opacity: 0; }
+.menu[role="listbox"] {
+  width: 100%;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--color-surface-container-low);
+}
+.empty { padding: 12px; color: var(--color-on-surface-variant); }
+@starting-style {
+  .menu { scale: .8; opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu, .menu button, .trigger { transition: none; }
+  .menu i, .trigger i { display: none; }
+}
+
+.menu button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 48px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: 400 16px/24px Inter, sans-serif;
+  cursor: pointer;
+}
+
+.menu .groupDivider { position: absolute; top: 0; left: 0; }
+.menu[data-overflow] button { padding-right: 28px; }
+.menu [aria-disabled="true"] { cursor: default; transition: none; }
+.menu [aria-disabled="true"] :is(.icon, .label) { opacity: .38; color: inherit; }
+.menu button:not([aria-disabled="true"]):hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.menu button:not([aria-disabled="true"]):active { background: color-mix(in srgb, currentColor 12%, transparent); }
+.trigger:focus, .menu button:focus { outline: none; }
+.trigger:focus-visible:not(:active, [data-pointer-focus]),
+.menu button:focus-visible:not(:active, [data-pointer-focus]) {
+  background-color: color-mix(in srgb, var(--color-primary) 10%, transparent);
+}
+
+.icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  background: currentColor;
+  color: var(--color-on-surface-variant);
+  mask: center / contain no-repeat;
+}
+
+.label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu [role="option"] { border-radius: 12px; }
+.menu button[data-active="true"] { background: color-mix(in srgb, var(--color-primary) 10%, transparent); }
+.menu button[aria-selected="true"], .menu button[aria-selected="true"]:not([aria-disabled="true"]):hover {
+  background: var(--color-primary-container);
+  color: var(--color-on-primary-container);
+}
+.menu [aria-selected="true"] .icon { color: inherit; }

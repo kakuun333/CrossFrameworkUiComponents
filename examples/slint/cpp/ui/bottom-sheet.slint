@@ -1,0 +1,7 @@
+import { SheetFrame } from "sheet-frame.slint";
+export { SheetVariant as BottomSheetVariant } from "sheet-frame.slint";
+
+// Mount above the main content. Supply secondary content via @children.
+export component BottomSheet inherits SheetFrame {
+    bottom: true;
+}

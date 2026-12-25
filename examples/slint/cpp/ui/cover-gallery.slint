@@ -1,0 +1,119 @@
+import { Carousel, CarouselLayout } from "carousel.slint";
+import { Theme } from "theme.slint";
+import { ButtonGroup } from "button-group.slint";
+import { LoadingIndicator } from "loading-indicator.slint";
+import { IconButton } from "icon-button.slint";
+
+export global CoverLoader {
+    callback reload(image) -> image;
+}
+
+export component CoverGallery inherits VerticalLayout {
+    private property <int> choice;
+    private property <int> index: 1;
+    callback refreshed(bool);
+    private property <int> pending: -1;
+    private property <bool> refreshing: pending >= 0;
+    private property <[image]> sources: [
+        @image-url("../../../../skills/cross-framework-ui-components/assets/components/layout/carousel/alpine.svg"),
+        @image-url("../../../../skills/cross-framework-ui-components/assets/components/layout/carousel/dunes.svg"),
+        @image-url("../../../../skills/cross-framework-ui-components/assets/components/layout/carousel/coast.svg"),
+        @image-url("../../../../skills/cross-framework-ui-components/assets/components/layout/carousel/night.svg"),
+        @image-url("../../../../skills/cross-framework-ui-components/assets/components/layout/carousel/summit.svg"),
+    ];
+    private property <[image]> covers: [sources[0], sources[1], sources[2], sources[3], sources[4]];
+
+    public function refresh() {
+        if !root.refreshing { root.pending = 0; }
+    }
+    // Reload one local SVG per tick so input and painting can run between decodes.
+    Timer {
+        running: root.refreshing;
+        interval: 16ms;
+        triggered => {
+            let image = CoverLoader.reload(root.sources[root.pending]);
+            if image.width > 0 {
+                root.covers[root.pending] = image;
+                root.pending += 1;
+            }
+            if image.width == 0 || root.pending == root.sources.length {
+                root.pending = -1;
+                root.refreshed(image.width > 0);
+            }
+        }
+    }
+    private property <[CarouselLayout]> layouts: [CarouselLayout.multi-browse, CarouselLayout.uncontained,
+        CarouselLayout.uncontained-multi-aspect-ratio, CarouselLayout.hero,
+        CarouselLayout.center-aligned-hero, CarouselLayout.full-screen];
+    spacing: 12px;
+    HorizontalLayout {
+        height: 40px;
+        Rectangle {
+            horizontal-stretch: 1;
+            Text {
+                text: ["Multi-browse", "Uncontained", "Uncontained · Mixed ratios", "Hero", "Center-aligned hero", "Full-screen"][root.choice];
+                color: Theme.on-surface;
+                font-size: 18px;
+                font-weight: 500;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            TouchArea {
+                enabled: !root.refreshing;
+                pointer-event(event) => {
+                    if event.kind == up && event.button == left && self.mouse-y - self.pressed-y >= 56px {
+                        root.refresh();
+                    }
+                }
+            }
+        }
+        Rectangle {
+            width: 48px;
+            IconButton {
+                y: -4px;
+                label: "Refresh covers";
+                icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/refresh.svg");
+                color-option: standard;
+                disabled: root.refreshing;
+                activated => { root.refresh(); }
+            }
+        }
+        ButtonGroup {
+            width: 288px;
+            accessible-name: "Cover layout";
+            selection-mode: none;
+            items: [
+                { id: "previous", label: "Previous layout", disabled: false },
+                { id: "next", label: "Next layout", disabled: false }
+            ];
+            item-activated(id) => {
+                let count = root.layouts.length;
+                root.choice = Math.mod(root.choice + (id == "next" ? 1 : count - 1), count);
+            }
+        }
+    }
+    Rectangle {
+        height: root.layouts[root.choice] == CarouselLayout.full-screen ? 260px : 200px;
+        Carousel {
+            height: parent.height;
+            layout: root.layouts[root.choice];
+            current-index: root.index;
+            current-index-changed(next) => { root.index = next; }
+            accessible-name: "Profile covers";
+            items: [
+                { source: root.covers[0], label: "Alpine lake", alt-text: "Pines beside a blue mountain lake", aspect-ratio: 1.5 },
+                { source: root.covers[1], label: "Dune sea", alt-text: "A red sun above windswept dunes", aspect-ratio: 0.8 },
+                { source: root.covers[2], label: "Sea cliffs", alt-text: "A lighthouse on a rocky coast", aspect-ratio: 1.77 },
+                { source: root.covers[3], label: "Northern lights", alt-text: "Green aurora over the fjord", aspect-ratio: 0.65 },
+                { source: root.covers[4], label: "First light", alt-text: "Sunrise on snow-covered peaks", aspect-ratio: 1.15 },
+            ];
+        }
+        LoadingIndicator {
+            active: root.refreshing;
+            variant: contained;
+            accessible-name: "Refreshing covers";
+            x: (parent.width - self.width) / 2;
+            y: 12px;
+        }
+    }
+}

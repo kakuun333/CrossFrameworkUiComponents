@@ -1,0 +1,110 @@
+import { Theme } from "theme.slint";
+import { ActivationArea } from "activation-area.slint";
+
+export enum ButtonVariant { default, toggle }
+export enum ButtonColor { elevated, filled, tonal, outlined, text }
+
+export component Button inherits Rectangle {
+    in property <ButtonVariant> variant: default;
+    in property <ButtonColor> color-option: filled;
+    in property <bool> selected;
+    in property <string> label: "Confirm";
+    in property <bool> disabled: false;
+    callback activated();
+    callback selected-changed(bool);
+
+    private property <bool> toggle: variant == ButtonVariant.toggle;
+    private property <bool> chosen: toggle && selected;
+    out property <bool> pressing: !disabled && (input.pressed || input.keyboard-pressed);
+    private property <bool> outlined: root.color-option == ButtonColor.outlined;
+    private property <bool> raised: root.color-option == ButtonColor.elevated && !disabled;
+    private property <bool> tonal: root.color-option == ButtonColor.tonal;
+    private property <bool> text-only: root.color-option == ButtonColor.text;
+    private property <color> fill: disabled ? (outlined || text-only ? transparent : Theme.on-surface)
+        : outlined ? (chosen ? Theme.inverse-surface : transparent)
+        : tonal ? (chosen ? Theme.secondary : Theme.secondary-container)
+        : text-only ? (chosen ? Theme.secondary-container : transparent)
+        : chosen ? Theme.primary
+        : raised ? Theme.surface-container-low
+        : toggle ? Theme.surface-container : Theme.primary;
+    private property <color> ink: disabled ? Theme.on-surface
+        : outlined ? (chosen ? Theme.inverse-on-surface : Theme.on-surface-variant)
+        : tonal ? (chosen ? Theme.on-secondary : Theme.on-secondary-container)
+        : text-only ? (chosen ? Theme.on-secondary-container : Theme.primary)
+        : chosen ? Theme.on-primary
+        : raised ? Theme.primary
+        : toggle ? Theme.on-surface-variant : Theme.on-primary;
+
+    // A group owns each member's geometry. Standalone buttons keep their own shape.
+    in property <bool> grouped;
+    in property <length> label-size: 14px;
+    in property <length> left-radius: root.border-radius;
+    in property <length> right-radius: root.border-radius;
+    min-width: grouped ? 0px : 88px;
+    preferred-width: max(88px, caption.preferred-width + 32px);
+    horizontal-stretch: 0;
+    height: 40px;
+    border-radius: pressing ? 8px : chosen ? 12px : 20px;
+    animate border-radius { duration: 100ms; easing: ease-out; }
+
+    forward-focus: input;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-enabled: !disabled;
+    accessible-checkable: toggle;
+    accessible-checked: chosen;
+    accessible-action-default => { root.activate(); }
+
+    function activate() {
+        if !root.disabled {
+            if root.toggle { root.selected-changed(!root.selected); }
+            else { root.activated(); }
+        }
+    }
+
+    Rectangle {
+        background: root.fill;
+        border-top-left-radius: root.left-radius;
+        border-bottom-left-radius: root.left-radius;
+        border-top-right-radius: root.right-radius;
+        border-bottom-right-radius: root.right-radius;
+        border-width: root.outlined && (!root.chosen || root.disabled) ? 1px : 0px;
+        border-color: root.disabled ? Theme.on-surface : Theme.outline-variant;
+        opacity: root.disabled ? 0.1 : 1;
+        drop-shadow-color: root.raised ? #00000033 : transparent;
+        drop-shadow-offset-y: 1px;
+        drop-shadow-blur: root.raised ? 3px : 0px;
+        animate background { duration: root.grouped ? 102ms : 100ms; easing: root.grouped ? spring(0) : ease-out; enabled: !root.disabled; }
+    }
+    Rectangle {
+        border-top-left-radius: root.left-radius;
+        border-bottom-left-radius: root.left-radius;
+        border-top-right-radius: root.right-radius;
+        border-bottom-right-radius: root.right-radius;
+        background: root.ink;
+        opacity: root.disabled ? 0 : root.pressing || input.keyboard-focus ? 0.1 : input.hovered ? 0.08 : 0;
+        animate opacity { duration: 100ms; easing: ease-out; enabled: !root.disabled; }
+    }
+    caption := Text {
+        x: root.grouped ? 4px : 16px;
+        y: (parent.height - self.height) / 2;
+        width: max(0px, parent.width - 2 * self.x);
+        height: root.grouped ? root.height : 20px;
+        text: root.label;
+        font-family: "Inter";
+        font-size: root.label-size;
+        font-weight: 500;
+        color: root.ink;
+        animate color { duration: 102ms; easing: spring(0); enabled: root.grouped && !root.disabled; }
+        opacity: root.disabled ? 0.38 : 1;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+    input := ActivationArea {
+        height: root.grouped ? max(48px, root.height) : root.height;
+        enabled: !root.disabled;
+        activated => { root.activate(); }
+    }
+}

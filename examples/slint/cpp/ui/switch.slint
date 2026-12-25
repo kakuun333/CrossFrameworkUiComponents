@@ -1,0 +1,58 @@
+import { Theme } from "theme.slint";
+import { ActivationArea } from "activation-area.slint";
+
+export component Switch inherits Rectangle {
+    in property <bool> checked: false;
+    in property <bool> disabled: false;
+    in property <string> accessible-name: "Switch";
+    callback checked-changed(bool);
+
+    width: 52px;
+    height: 32px;
+    opacity: disabled ? 0.5 : 1;
+
+    forward-focus: input;
+    accessible-role: switch;
+    accessible-label: accessible-name;
+    accessible-description: "Switches between checked and unchecked states.";
+    accessible-enabled: !disabled;
+    accessible-checkable: true;
+    accessible-checked: checked;
+    accessible-value: checked ? "true" : "false";
+    accessible-action-default => { root.request-change(); }
+
+    function request-change() {
+        if (!root.disabled) { root.checked-changed(!root.checked); }
+    }
+
+    // Paint the fill and stroke together so the outer curve is antialiased once.
+    Rectangle {
+        background: root.checked ? Theme.primary : Theme.surface-container-highest;
+        border-color: Theme.outline;
+        border-radius: 16px;
+        border-width: root.checked ? 0px : 2px;
+        animate background { duration: 150ms; easing: ease-in-out; }
+    }
+    Rectangle {
+        x: root.checked ? (input.pressed ? 22px : 24px) : (input.pressed ? 2px : 8px);
+        y: (root.height - self.height) / 2;
+        width: input.pressed ? 28px : root.checked ? 24px : 16px;
+        height: self.width;
+        background: root.checked ? Theme.on-primary : Theme.outline;
+        border-radius: 14px;
+        animate x, width, background { duration: 150ms; easing: ease-in-out; }
+
+        if root.checked : Image {
+            source: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/check.svg");
+            colorize: Theme.primary;
+            width: 16px;
+            height: 16px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+        }
+    }
+    input := ActivationArea {
+        enabled: !root.disabled;
+        activated => { root.request-change(); }
+    }
+}

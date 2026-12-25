@@ -1,0 +1,253 @@
+import { Theme } from "theme.slint";
+import { Divider } from "divider.slint";
+import { Button } from "button.slint";
+import { IconButton } from "icon-button.slint";
+
+export enum SheetVariant { standard, modal }
+
+// Mount above the host. Only modal sheets intercept the area outside the panel.
+export component SheetFrame inherits FocusScope {
+    in property <bool> bottom;
+    in property <string> handle-label: "Resize sheet";
+    in property <bool> open;
+    in property <SheetVariant> variant: standard;
+    in property <string> title;
+    in property <bool> show-back;
+    in property <string> back-label: "Back";
+    in property <string> close-label: "Close";
+    in property <string> action-label;
+    callback back-requested();
+    callback dismissed();
+    callback action-activated();
+
+    private property <bool> modal: variant == SheetVariant.modal;
+    private property <float> progress: open ? 1 : 0;
+    animate progress { duration: 240ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+    private property <bool> collapsed;
+    private property <length> partial: max(0px, panel.height - (modal ? self.height / 2 : 56px));
+    private property <bool> tracking;
+    private property <length> tracked;
+    private property <length> offset: !open ? panel.height : tracking ? tracked : collapsed ? partial : 0px;
+    // Natural periods for Default Spatial (380), Fast Effects (3800) and Default Effects (1600).
+    animate offset {
+        duration: open ? 322ms : 102ms;
+        easing: open ? spring(0.2) : spring(0);
+        enabled: root.bottom && !root.tracking;
+    }
+    private property <float> shade: open ? 1 : 0;
+    animate shade { duration: 157ms; easing: spring(0); enabled: root.bottom && root.modal; }
+    visible: open || (bottom ? offset < panel.height || shade > 0 : progress > 0);
+    function reset-anchor() {
+        root.tracking = false;
+        root.collapsed = false;
+    }
+    function lower() {
+        if root.collapsed || root.partial <= 0px { root.dismissed(); }
+        else { root.collapsed = true; }
+    }
+    function toggle-anchor() {
+        if root.collapsed { root.collapsed = false; }
+        else { root.lower(); }
+    }
+    changed bottom => { root.reset-anchor(); }
+    enabled: open;
+    focus-on-tab-navigation: false;
+    focus-on-click: false;
+    accessible-role: groupbox;
+    accessible-label: title;
+
+    function focus-header() {
+        if root.show-back { back.focus(); }
+        else { close-button.focus(); }
+    }
+    changed open => {
+        root.reset-anchor();
+        if root.open { body.content-y = 0px; root.focus-header(); }
+    }
+    changed show-back => {
+        root.reset-anchor();
+        if root.open { body.content-y = 0px; root.focus-header(); }
+    }
+    changed modal => {
+        root.reset-anchor();
+        if root.open { root.focus-header(); }
+    }
+    key-pressed(event) => {
+        if root.open && event.text == Key.Escape {
+            root.dismissed();
+            return accept;
+        }
+        return reject;
+    }
+
+    if root.modal: Rectangle {
+        background: #00000052;
+        opacity: root.bottom ? root.shade : root.progress;
+        TouchArea {
+            enabled: root.open;
+            clicked => { root.dismissed(); }
+        }
+    }
+    panel := Rectangle {
+        private property <length> handle-height: root.bottom ? 48px : 0px;
+        private property <length> header-y: root.bottom ? self.handle-height : 12px;
+        private property <length> footer-height: root.action-label == "" ? 24px : 80px;
+        width: root.bottom ? min(640px, root.width) : min(320px, max(0px, root.width - (root.modal ? 48px : 0px)));
+        height: root.bottom ? min(max(0px, root.height - 48px), body.y + content.preferred-height + self.footer-height) : root.height;
+        x: root.bottom ? (root.width - self.width) / 2 : root.width - self.width * root.progress;
+        y: root.bottom ? root.height - self.height + root.offset : 0px;
+        background: root.bottom || root.modal ? Theme.surface-container-low : Theme.surface;
+        border-top-left-radius: root.bottom ? 28px : root.modal ? 16px : 0px;
+        border-top-right-radius: root.bottom ? 28px : 0px;
+        border-bottom-left-radius: !root.bottom && root.modal ? 16px : 0px;
+        drop-shadow-color: root.bottom ? #00000026 : root.modal ? #00000033 : transparent;
+        drop-shadow-blur: root.bottom ? 3px : 8px;
+        drop-shadow-offset-y: root.bottom ? -1px : 4px;
+        if !root.bottom && !root.modal: Divider {
+            x: 0px;
+            orientation: vertical;
+        }
+        TouchArea { enabled: root.open; }
+        FocusScope {
+            focus-on-click: false;
+            enabled: root.open && root.modal;
+            changed has-focus => {
+                if self.has-focus && root.open && root.modal {
+                    if root.action-label != "" { action.focus(); }
+                    else { close-button.focus(); }
+                }
+            }
+        }
+        if root.bottom: FocusScope {
+            y: 0px;
+            width: panel.width;
+            height: panel.handle-height;
+            enabled: root.open;
+            accessible-role: button;
+            accessible-label: root.handle-label;
+            accessible-action-default => { if root.open { root.toggle-anchor(); } }
+            key-pressed(event) => {
+                if event.text == Key.UpArrow { root.collapsed = false; return accept; }
+                if event.text == Key.DownArrow { root.lower(); return accept; }
+                if event.text == Key.Space || event.text == Key.Return { return accept; }
+                if event.text == Key.Tab && root.collapsed { root.collapsed = false; }
+                return reject;
+            }
+            key-released(event) => {
+                if event.text == Key.Space || event.text == Key.Return {
+                    root.toggle-anchor();
+                    return accept;
+                }
+                return reject;
+            }
+            Rectangle {
+                width: 32px;
+                height: 4px;
+                border-radius: 2px;
+                background: parent.has-focus ? Theme.primary : Theme.on-surface-variant;
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                enabled: root.open;
+                // Measure in window space even as the grip moves under the pointer.
+                private property <length> point: self.absolute-position.y + self.mouse-y;
+                private property <length> start;
+                private property <length> origin;
+                private property <duration> began;
+                pointer-event(event) => {
+                    if event.kind == down && event.button == PointerEventButton.left {
+                        parent.focus();
+                        self.start = self.point;
+                        self.origin = root.offset;
+                        self.began = animation-tick();
+                        root.tracked = self.origin;
+                        root.tracking = true;
+                    } else if event.kind == cancel {
+                        root.tracking = false;
+                    } else if event.kind == up && root.tracking {
+                        let delta = self.point - self.start;
+                        let distance = abs(delta);
+                        let speed = distance / max(1ms, animation-tick() - self.began) * 1s;
+                        root.tracking = false;
+                        if distance < 5px { root.toggle-anchor(); }
+                        else if distance >= 56px || (distance >= 12px && speed >= 125px) {
+                            if delta < 0px { root.collapsed = false; }
+                            else if self.origin + delta >= panel.height - 56px { root.dismissed(); }
+                            else { root.lower(); }
+                        }
+                    }
+                }
+                moved => {
+                    if root.tracking {
+                        root.tracked = clamp(self.origin + self.point - self.start, 0px, panel.height);
+                    }
+                }
+            }
+        }
+        back := IconButton {
+            x: 12px;
+            y: panel.header-y;
+            visible: root.show-back;
+            disabled: !root.open || !root.show-back;
+            icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/arrow-back.svg");
+            label: root.back-label;
+            color-option: standard;
+            activated => { root.back-requested(); }
+        }
+        Text {
+            x: root.show-back ? 68px : 24px;
+            y: panel.header-y;
+            width: max(0px, close-button.x - self.x - 8px);
+            height: 48px;
+            vertical-alignment: center;
+            font-size: 22px;
+            color: Theme.on-surface;
+            text: root.title;
+            overflow: elide;
+            accessible-role: none;
+        }
+        close-button := IconButton {
+            x: parent.width - self.width - 12px;
+            y: panel.header-y;
+            disabled: !root.open;
+            icon: @image-url("../../../../skills/cross-framework-ui-components/assets/icons/close.svg");
+            label: root.close-label;
+            color-option: standard;
+            activated => { root.dismissed(); }
+        }
+        body := Flickable {
+            x: 24px;
+            y: root.bottom ? panel.header-y + 56px : 80px;
+            width: max(0px, parent.width - 48px);
+            height: max(0px, parent.height - self.y - panel.footer-height);
+            content-width: self.width;
+            content-height: max(self.height, content.preferred-height);
+            interactive: self.content-height > self.height;
+            content := VerticalLayout {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: self.preferred-height;
+                spacing: 16px;
+                @children
+            }
+        }
+        action := Button {
+            visible: root.action-label != "";
+            width: min(self.preferred-width, max(0px, parent.width - 48px));
+            disabled: !root.open || root.action-label == "";
+            x: parent.width - self.width - 24px;
+            y: parent.height - self.height - 16px;
+            label: root.action-label;
+            color-option: tonal;
+            activated => { root.action-activated(); }
+        }
+        FocusScope {
+            focus-on-click: false;
+            enabled: root.open && root.modal;
+            changed has-focus => {
+                if self.has-focus && root.open && root.modal { root.focus-header(); }
+            }
+        }
+    }
+}
